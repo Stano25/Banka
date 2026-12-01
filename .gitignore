@@ -1,0 +1,5 @@
+.idea/
+*.iml
+/java-app/target/
+/python-web/.venv/
+/python-web/__pycache__/
