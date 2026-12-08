@@ -20,14 +20,6 @@ public class UcetDoMinusu extends Ucet {
         this.urokVMinuse = urokVMinuse;
     }
 
-    /** Zaúčtovaný úrok môže zvýšiť dlh nad limit povolený pri výbere. */
-    public static UcetDoMinusu zDatabazy(String cisloUctu, int idMajitela, double zostatok,
-                                         double urok, double limit, double urokVMinuse) {
-        UcetDoMinusu ucet = new UcetDoMinusu(cisloUctu, idMajitela, 0, urok, limit, urokVMinuse);
-        ucet.zostatok = zostatok;
-        return ucet;
-    }
-
     public double getLimitPrecerpania() { return limitPrecerpania; }
     public void setLimitPrecerpania(double limitPrecerpania) {
         this.limitPrecerpania = limitPrecerpania;

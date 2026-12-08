@@ -20,7 +20,7 @@ public class Klient {
     }
 
     public Klient(String meno, String priezvisko, String email, String heslo, Rola pristupovePrava) {
-        this(0, meno, priezvisko, email, Hesla.hash(heslo), pristupovePrava);
+        this(0, meno, priezvisko, email, heslo, pristupovePrava);
     }
 
     public int getId() { return id; }
@@ -46,7 +46,7 @@ public class Klient {
 
     public String getHeslo() { return heslo; }
     public void setHeslo(String heslo) {
-        this.heslo = Hesla.hash(heslo);
+        this.heslo = heslo;
         if (this.id > 0) DatabaseManager.aktualizujKlienta(this);
     }
 
