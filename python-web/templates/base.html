@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Účty{% endblock %} · Moja banka</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="site-header"><div class="wrap bar">
+    <a class="brand" href="{{ url_for('index') }}">
+      <span class="brand-mark" aria-hidden="true">m.</span>
+      Moja banka
+    </a>
+    {% if g.klient %}
+      <nav aria-label="Hlavná navigácia">
+        <a href="{{ url_for('index') }}">Účty</a>
+        {% if g.klient.rola == 'operator' %}<a href="{{ url_for('klienti') }}">Klienti</a>{% endif %}
+      </nav>
+      <form class="logout" method="post" action="{{ url_for('odhlasenie') }}">
+        <input type="hidden" name="csrf" value="{{ session.csrf }}">
+        <span>{{ g.klient.meno }} {{ g.klient.priezvisko }}</span><button class="link">Odhlásiť sa</button>
+      </form>
+    {% endif %}
+  </div></header>
+  <main class="wrap">
+    {% for druh, sprava in get_flashed_messages(with_categories=true) %}
+      <p class="notice {{ druh }}" role="status">{{ sprava }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

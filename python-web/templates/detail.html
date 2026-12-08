@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "prvky.html" import zoznam_uctov with context %}
+{% block title %}{{ k.meno }} {{ k.priezvisko }}{% endblock %}
+{% block content %}
+  <a class="back" href="{{ url_for('klienti') }}">← Klienti banky</a>
+  <h1>{{ k.meno }} {{ k.priezvisko }}</h1>
+  <dl class="profile">
+    {% for nazov, hodnota in [('ID',k.id), ('Rola',roly[k.rola]), ('E-mail',k.email),
+       ('Dátum narodenia', k.datum_narodenia.strftime('%d.%m.%Y') if k.datum_narodenia else '—'),
+       ('Vek',k.vek() if k.datum_narodenia else '—'), ('Adresa', k.adresa or '—'), ('Telefón', k.telefon or '—')] %}
+      <div><dt>{{ nazov }}</dt><dd>{{ hodnota }}</dd></div>
+    {% endfor %}
+  </dl>
+  <h2>Účty klienta</h2>{{ zoznam_uctov(ucty) }}
+{% endblock %}

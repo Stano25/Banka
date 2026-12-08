@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "prvky.html" import ochrana, pohyb with context %}
+{% block title %}Účet {{ u.cislo_uctu }}{% endblock %}
+{% block content %}
+  <a class="back" href="{{ url_for('index') }}">← Prehľad účtov</a>
+  <h1>{{ typy[u.typ_uctu] }}</h1>
+  <div class="panels">
+    <section class="panel balance"><h2>Zostatok</h2><strong>{{ u.zostatok|suma }} €</strong>
+      <dl>
+        <div><dt>Číslo účtu</dt><dd>{{ u.cislo_uctu }}</dd></div>
+        <div><dt>Majiteľ</dt><dd>{{ u.meno }} {{ u.priezvisko }}</dd></div>
+        <div><dt>Úrok</dt><dd>{{ u.urok|suma }} %</dd></div>
+        {% if u.typ_uctu == 'MINUS' %}
+          <div><dt>Limit prečerpania</dt><dd>{{ u.limit_precerpania|suma }} €</dd></div>
+          <div><dt>Úrok v mínuse</dt><dd>{{ u.urok_v_minuse|suma }} %</dd></div>
+        {% endif %}
+      </dl>
+    </section>
+    <section class="panel"><h2>{{ 'Vklad na účet' if g.klient.rola == 'operator' else 'Vklad a výber' }}</h2>
+      {{ pohyb(u.cislo_uctu, g.klient.rola == 'majitel') }}
+      {% if g.klient.rola == 'operator' %}
+        <details><summary>Úročenie účtu</summary>
+          <form method="post" action="{{ url_for('urok') }}">{{ ochrana(true) }}
+            <input type="hidden" name="ucet" value="{{ u.cislo_uctu }}"><button class="secondary">Pripísať úrok</button>
+          </form>
+        </details>
+        <details><summary>Zrušenie účtu</summary>
+          <form class="fields" method="post" action="{{ url_for('zrusenie', cislo_uctu=u.cislo_uctu) }}">
+            {{ ochrana() }}<label>Na potvrdenie zopakujte číslo účtu<input name="potvrdenie" required></label>
+            <button class="danger">Zrušiť účet</button>
+          </form>
+        </details>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}

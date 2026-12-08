@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Klienti banky{% endblock %}
+{% block content %}
+  <div class="heading"><h1>Klienti banky <small>{{ klienti|length }}</small></h1>
+    <a class="button" href="{{ url_for('novy_klient') }}">Pridať klienta</a>
+  </div>
+  <nav class="tabs" aria-label="Filtrovať podľa roly">
+    {% for kod, nazov in [(none, 'Všetci'), ('majitel', 'Majitelia účtov'), ('operator', 'Operátori')] %}
+      <a href="{{ url_for('klienti', rola=kod, zorad=zorad, smer='desc' if desc else none) }}"
+         {% if rola == kod %}aria-current="page"{% endif %}>{{ nazov }}</a>
+    {% endfor %}
+  </nav>
+  <div class="scroll"><table>
+    <thead><tr>
+      {% for kluc, nazov in [('id','ID'), ('meno','Meno'), ('priezvisko','Priezvisko'), ('email','E-mail'), ('rola','Rola'), ('vek','Vek')] %}
+        <th scope="col"{% if zorad == kluc %} aria-sort="{{ 'descending' if desc else 'ascending' }}"{% endif %}>
+          <a href="{{ url_for('klienti', rola=rola, zorad=kluc, smer='desc' if zorad == kluc and not desc else none) }}">{{ nazov }}{% if zorad == kluc %} {{ '↓' if desc else '↑' }}{% endif %}</a>
+        </th>
+      {% endfor %}
+      <th>Dátum narodenia</th><th>Adresa</th><th>Telefón</th>
+    </tr></thead>
+    <tbody>{% for k in klienti %}<tr>
+      <td>{{ k.id }}</td><td><a href="{{ url_for('detail_klienta', id=k.id) }}">{{ k.meno }}</a></td>
+      <td>{{ k.priezvisko }}</td><td>{{ k.email }}</td><td>{{ roly[k.rola] }}</td><td>{{ k.vek() if k.datum_narodenia else '—' }}</td>
+      <td>{{ k.datum_narodenia.strftime('%d.%m.%Y') if k.datum_narodenia else '—' }}</td><td>{{ k.adresa or '—' }}</td><td>{{ k.telefon or '—' }}</td>
+    </tr>{% else %}<tr><td colspan="9">Žiadni klienti.</td></tr>{% endfor %}</tbody>
+  </table></div>
+{% endblock %}

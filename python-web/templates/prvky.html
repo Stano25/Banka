@@ -1,0 +1,29 @@
+{% macro ochrana(pokyn=false) %}
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  {% if pokyn %}<input type="hidden" name="pokyn" value="{{ novy_token(16) }}">{% endif %}
+{% endmacro %}
+{% macro pohyb(ucet=none, vyber=false) %}
+<form class="fields" method="post" action="{{ url_for('pohyb') }}">
+  {{ ochrana(true) }}
+  {% if ucet %}
+    <input type="hidden" name="ucet" value="{{ ucet }}"><input type="hidden" name="detail" value="1">
+  {% else %}
+    <label>Číslo účtu<input name="ucet" required></label>
+  {% endif %}
+  <label>Suma v EUR<input name="suma" inputmode="decimal" placeholder="0,00" required></label>
+  <div class="actions">
+    <button name="operacia" value="vklad">Vložiť peniaze</button>
+    {% if vyber %}<button class="secondary" name="operacia" value="vyber">Vybrať peniaze</button>{% endif %}
+  </div>
+</form>
+{% endmacro %}
+{% macro zoznam_uctov(ucty) %}
+  <div class="scroll"><table>
+    <thead><tr><th>Číslo účtu</th><th>Majiteľ</th><th>Typ účtu</th><th class="right">Zostatok</th></tr></thead>
+    <tbody>{% for u in ucty %}<tr>
+      <td><a href="{{ url_for('detail_uctu', cislo_uctu=u.cislo_uctu) }}">{{ u.cislo_uctu }}</a></td>
+      <td>{{ u.meno }} {{ u.priezvisko }}</td><td>{{ typy[u.typ_uctu] }}</td>
+      <td class="right">{{ u.zostatok|suma }} €</td>
+    </tr>{% else %}<tr><td colspan="4">Žiadne otvorené účty.</td></tr>{% endfor %}</tbody>
+  </table></div>
+{% endmacro %}

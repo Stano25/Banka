@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "prvky.html" import zoznam_uctov, ochrana with context %}
+{% block content %}
+  <div class="heading"><h1>{{ 'Bankové účty' if g.klient.rola == 'operator' else 'Moje účty' }}</h1>
+    {% if g.klient.rola == 'operator' %}<a class="button" href="{{ url_for('novy_ucet') }}">Otvoriť účet</a>{% endif %}
+  </div>
+  {{ zoznam_uctov(ucty) }}
+  {% if g.klient.rola == 'operator' and ucty %}
+    <details><summary>Hromadné úročenie</summary>
+      <form method="post" action="{{ url_for('urok') }}">{{ ochrana(true) }}
+        <input type="hidden" name="rozsah" value="vsetky"><button class="secondary">Pripísať úrok všetkým účtom</button>
+      </form>
+    </details>
+  {% endif %}
+{% endblock %}

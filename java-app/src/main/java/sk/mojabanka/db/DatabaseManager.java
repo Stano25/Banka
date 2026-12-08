@@ -121,20 +121,10 @@ public class DatabaseManager {
 
     public static Klient prihlasKlienta(String email, String heslo) {
         if (email == null || heslo == null) return null;
-        String sql = "SELECT * FROM klienti WHERE LOWER(email) = LOWER(?) AND heslo = ?";
-        try (Connection conn = getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setString(1, email.trim());
-            pstmt.setString(2, heslo);
-            try (ResultSet rs = pstmt.executeQuery()) {
-                if (rs.next()) {
-                    return mapujKlienta(rs);
-                }
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException("Chyba pri prihlasovani: " + e.getMessage(), e);
-        }
-        return null;
+        Klient klient = najdiKlientaPodlaEmailu(email);
+        if (klient == null || !Hesla.over(heslo, klient.getHeslo())) return null;
+        if (!Hesla.jeHash(klient.getHeslo())) klient.setHeslo(heslo);
+        return klient;
     }
 
     public static Klient najdiKlientaPodlaEmailu(String email) {
@@ -302,7 +292,7 @@ public class DatabaseManager {
         if ("MINUS".equalsIgnoreCase(typ)) {
             double limit = rs.getDouble("limit_precerpania");
             double urokMinus = rs.getDouble("urok_v_minuse");
-            return new UcetDoMinusu(cislo, idMajitela, zostatok, urok, limit, urokMinus);
+            return UcetDoMinusu.zDatabazy(cislo, idMajitela, zostatok, urok, limit, urokMinus);
         }
         return new Ucet(cislo, idMajitela, zostatok, urok);
     }

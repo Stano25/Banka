@@ -1,0 +1,405 @@
+/* Farby a typografia */
+:root {
+  color-scheme: light;
+  --page: #f7f8f4;
+  --surface: #fff;
+  --text: #172f2b;
+  --muted: #52635c;
+  --green: #175947;
+  --green-dark: #104537;
+  --green-light: #eff4ed;
+  --line: #d3ddd5;
+  --field-line: #aebfb4;
+  --focus: #3c866d;
+  --danger: #863d38;
+  --danger-dark: #6b2d29;
+  --radius: .45rem;
+  --panel-radius: .8rem;
+  --shadow: 0 2px 6px rgb(23 47 43 / 5%);
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-title: "Instrument Serif", Georgia, serif;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 1rem/1.5 var(--font-body);
+}
+
+h1 {
+  margin: 0 0 1.75rem;
+  font: 500 clamp(2.7rem, 6vw, 4.25rem)/1.06 var(--font-title);
+  letter-spacing: -.045em;
+}
+
+h2 {
+  margin: 0 0 1.25rem;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  letter-spacing: -.025em;
+}
+
+a {
+  color: var(--green);
+  text-underline-offset: .22em;
+}
+
+a:hover {
+  color: var(--green-dark);
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* Hlavička a navigácia */
+.site-header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.bar,
+.bar nav,
+.logout,
+.brand,
+.heading,
+.actions,
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.bar {
+  min-height: 4.5rem;
+  padding-block: .75rem;
+}
+
+.brand {
+  flex-wrap: nowrap;
+  gap: .625rem;
+  color: var(--text);
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  padding-inline: .35rem;
+  border-radius: .5rem;
+  background: var(--green);
+  color: var(--surface);
+  font: italic 700 1.65rem/1 Georgia, serif;
+}
+
+.bar nav {
+  margin-inline-start: 1rem;
+}
+
+.logout {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+/* Rozloženie a panely */
+.wrap {
+  width: min(94%, 76rem);
+  margin-inline: auto;
+}
+
+main {
+  padding-block: clamp(2.4rem, 6vw, 5rem);
+}
+
+.heading {
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+}
+
+.heading h1 {
+  margin: 0;
+}
+
+.heading small {
+  color: var(--muted);
+  font: 600 1rem var(--font-body);
+  vertical-align: middle;
+}
+
+.panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  max-width: 62rem;
+}
+
+.panel {
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.panels > .panel:first-child {
+  border-top: 3px solid var(--green);
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: 1.25rem;
+}
+
+.profile,
+.form-page {
+  max-width: 36rem;
+  margin-bottom: 2rem;
+}
+
+/* Formuláre a tlačidlá */
+.fields,
+fieldset {
+  display: grid;
+  gap: 1rem;
+}
+
+label {
+  display: grid;
+  gap: .375rem;
+  font-size: .9rem;
+  font-weight: 550;
+}
+
+input,
+select,
+button {
+  font: inherit;
+}
+
+input:not([type="hidden"]),
+select {
+  width: 100%;
+  min-width: 0;
+  padding: .65rem .8rem;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: .85rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+legend {
+  padding-inline: .35rem;
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+button,
+.button {
+  display: inline-block;
+  justify-self: start;
+  padding: .65rem 1rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--green);
+  color: var(--surface);
+  cursor: pointer;
+  font-size: .9rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+button:hover,
+.button:hover {
+  background: var(--green-dark);
+  color: var(--surface);
+}
+
+.secondary {
+  border-color: var(--line);
+  background: var(--green-light);
+  color: var(--green);
+}
+
+.secondary:hover {
+  background: var(--line);
+  color: var(--text);
+}
+
+.danger {
+  background: var(--danger);
+}
+
+.danger:hover {
+  background: var(--danger-dark);
+}
+
+.link,
+.link:hover {
+  padding: .25rem;
+  background: transparent;
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
+
+details {
+  margin-top: 1.25rem;
+}
+
+summary {
+  color: var(--green);
+  cursor: pointer;
+}
+
+details form {
+  margin-top: .75rem;
+}
+
+/* Hlásenia */
+.notice {
+  margin: 0 0 1rem;
+  padding: .75rem 1rem;
+  border-inline-start: 3px solid var(--green);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: #e5f1e5;
+}
+
+.notice.chyba {
+  border-color: var(--danger);
+  background: #fae9e3;
+}
+
+/* Tabuľky, filtre a údaje účtu */
+.scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .9rem;
+}
+
+th,
+td {
+  padding: .875rem 1rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+th {
+  background: var(--green-light);
+  font-weight: 650;
+}
+
+td {
+  border-top: 1px solid var(--line);
+}
+
+tbody tr:hover {
+  background: var(--page);
+}
+
+.right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabs {
+  gap: .375rem;
+  margin-bottom: 1rem;
+}
+
+.tabs a {
+  padding: .375rem .75rem;
+  border-radius: var(--radius);
+  text-decoration: none;
+}
+
+.tabs a:hover {
+  background: var(--green-light);
+}
+
+.tabs a[aria-current] {
+  background: var(--green);
+  color: var(--surface);
+}
+
+.balance strong {
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-variant-numeric: tabular-nums;
+}
+
+dl {
+  margin: 1rem 0 0;
+}
+
+dl div {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: .75rem;
+  padding-block: .65rem;
+  border-top: 1px solid var(--line);
+}
+
+dt {
+  color: var(--muted);
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Úzke obrazovky */
+@media (max-width: 44rem) {
+  .wrap {
+    width: calc(100% - 2rem);
+  }
+
+  .panels {
+    grid-template-columns: 1fr;
+  }
+
+  .bar,
+  .logout {
+    gap: .5rem;
+  }
+
+  .bar nav {
+    margin-inline-start: auto;
+  }
+
+  .logout {
+    justify-content: space-between;
+    width: 100%;
+  }
+}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "prvky.html" import ochrana, pohyb with context %}
+{% block title %}Prihlásenie{% endblock %}
+{% block content %}
+  <h1>Internet banking</h1>
+  <div class="panels">
+    <section class="panel"><h2>Prihlásenie do banky</h2>
+      <form class="fields" method="post" action="{{ url_for('prihlasenie') }}">
+        {{ ochrana() }}
+        <label>E-mail<input type="email" name="email" autocomplete="username" required></label>
+        <label>Heslo<input type="password" name="heslo" autocomplete="current-password" required></label>
+        <button>Prihlásiť sa</button>
+      </form>
+    </section>
+    <section class="panel"><h2>Vklad bez prihlásenia</h2>{{ pohyb() }}</section>
+  </div>
+{% endblock %}

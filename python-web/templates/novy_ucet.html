@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "prvky.html" import ochrana with context %}
+{% block title %}Otvorenie účtu{% endblock %}
+{% block content %}
+  <a class="back" href="{{ url_for('index') }}">← Prehľad účtov</a><h1>Otvorenie účtu</h1>
+  <form class="fields panel form-page" method="post">{{ ochrana() }}
+    <label>Číslo účtu<input name="ucet" maxlength="34" value="{{ cislo_uctu }}" required></label>
+    <label>Majiteľ<select name="majitel" required><option value="">Vyberte klienta</option>
+      {% for k in osoby %}<option value="{{ k.id }}" {% if request.form.get('majitel') == k.id|string %}selected{% endif %}>{{ k.meno }} {{ k.priezvisko }} ({{ k.email }})</option>{% endfor %}
+    </select></label>
+    <label>Typ účtu<select name="typ">{% for kod,nazov in typy.items() %}<option value="{{ kod }}" {% if request.form.get('typ') == kod %}selected{% endif %}>{{ nazov }}</option>{% endfor %}</select></label>
+    {% for kod,nazov in [('zostatok','Počiatočný zostatok (€)'), ('urok','Úrok (%)')] %}
+      <label>{{ nazov }}<input name="{{ kod }}" value="{{ request.form.get(kod,'0') }}" inputmode="decimal" required></label>
+    {% endfor %}
+    <fieldset><legend>Pre účet s prečerpaním</legend>
+      <label>Limit prečerpania (€)<input name="limit" value="{{ request.form.get('limit','0') }}" inputmode="decimal"></label>
+      <label>Úrok v mínuse (%)<input name="urok_minus" value="{{ request.form.get('urok_minus','0') }}" inputmode="decimal"></label>
+    </fieldset>
+    <button>Otvoriť účet</button>
+  </form>
+{% endblock %}

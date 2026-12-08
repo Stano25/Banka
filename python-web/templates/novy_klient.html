@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "prvky.html" import ochrana with context %}
+{% block title %}Nový klient{% endblock %}
+{% block content %}
+  <a class="back" href="{{ url_for('klienti') }}">← Klienti banky</a><h1>Nový klient</h1>
+  <form class="fields panel form-page" method="post">{{ ochrana() }}
+    {% for kod, nazov, typ in [('meno','Meno','text'), ('priezvisko','Priezvisko','text'), ('email','E-mail','email')] %}
+      <label>{{ nazov }}<input type="{{ typ }}" name="{{ kod }}" value="{{ request.form.get(kod,'') }}" required></label>
+    {% endfor %}
+    <label>Heslo<input type="password" name="heslo" autocomplete="new-password" required></label>
+    <label>Rola<select name="rola">{% for kod,nazov in roly.items() %}<option value="{{ kod }}" {% if request.form.get('rola') == kod %}selected{% endif %}>{{ nazov }}</option>{% endfor %}</select></label>
+    {% for kod, nazov, typ in [('datum','Dátum narodenia','date'), ('adresa','Adresa','text'), ('telefon','Telefón','tel')] %}
+      <label>{{ nazov }} (voliteľné)<input type="{{ typ }}" name="{{ kod }}" value="{{ request.form.get(kod,'') }}"></label>
+    {% endfor %}
+    <button>Pridať klienta</button>
+  </form>
+{% endblock %}
