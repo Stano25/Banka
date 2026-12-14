@@ -1,7 +1,9 @@
 package sk.mojabanka.ui;
 
 import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
+import javafx.collections.transformation.FilteredList;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
@@ -11,10 +13,15 @@ import sk.mojabanka.model.Klient;
 import sk.mojabanka.model.Rola;
 
 import java.util.List;
+import java.util.Locale;
 
 /** Zoznam klientov (iba operátor): filter podľa roly a zoradenie kliknutím na hlavičku stĺpca. */
 final class KlientiView {
     private KlientiView() { }
+
+    private record FilterRoly(String popis, Rola rola) {
+        @Override public String toString() { return popis; }
+    }
 
     private static final class Stav {
         Rola rola;
@@ -44,12 +51,30 @@ final class KlientiView {
         t.setPlaceholder(new Label("Žiadni klienti."));
         t.setSortPolicy(tabulka -> true);           // radí databáza, nie tabuľka
 
-        Runnable nacitaj = () -> {
-            List<Klient> zoznam = okno.banka().klienti(okno.klient(), stav.rola, stav.kluc, stav.zostupne);
-            t.getItems().setAll(zoznam);
-            pocet.setText(String.valueOf(zoznam.size()));
-            TabulkaUctov.nastavVysku(t);
-        };
+        // Zmena roly a zoradenia ide do SQL. Písanie do filtra ostáva lokálne.
+        var data = FXCollections.<Klient>observableArrayList();
+        var vysledky = new FilteredList<>(data);
+        t.setItems(vysledky);
+        TextField hladat = Ui.textPole("");
+        hladat.setPromptText("Meno, e-mail alebo telefón");
+        hladat.setPrefColumnCount(18);
+        hladat.textProperty().addListener((o, pred, teraz) -> {
+            String hladane = teraz.strip().toLowerCase(Locale.ROOT);
+            vysledky.setPredicate(k -> (k.celeMeno() + " " + k.email() + " " + Ui.text(k.telefon()))
+                    .toLowerCase(Locale.ROOT).contains(hladane));
+        });
+        pocet.textProperty().bind(javafx.beans.binding.Bindings.size(vysledky).asString());
+        vysledky.addListener((ListChangeListener<Klient>) zmena -> TabulkaUctov.nastavVysku(t));
+        TabulkaUctov.nastavVysku(t);
+        t.setRowFactory(tabulka -> {
+            TableRow<Klient> riadok = new TableRow<>();
+            riadok.setOnMouseClicked(e -> {
+                if (!riadok.isEmpty() && e.getClickCount() == 2) okno.detailKlienta(riadok.getItem().id());
+            });
+            return riadok;
+        });
+        Runnable nacitaj = () -> data.setAll(
+                okno.banka().klienti(okno.klient(), stav.rola, stav.kluc, stav.zostupne));
 
         // Počiatočné zoradenie podľa priezviska (bez predčasného načítania).
         for (TableColumn<Klient, ?> c : t.getColumns()) {
@@ -71,22 +96,18 @@ final class KlientiView {
             c.sortTypeProperty().addListener((o, a, b) -> zmenaZoradenia.run());
         }
 
-        // Filter podľa roly
-        HBox filter = new HBox(4);
-        Object[][] moznosti = { { "Všetci", null }, { "Majitelia účtov", Rola.MAJITEL }, { "Operátori", Rola.OPERATOR } };
-        for (Object[] m : moznosti) {
-            Button b = new Button((String) m[0]);
-            b.getStyleClass().addAll("button", "tab-btn");
-            if (m[1] == stav.rola) b.getStyleClass().add("active");
-            b.setOnAction(e -> {
-                stav.rola = (Rola) m[1];
-                filter.getChildren().forEach(n -> n.getStyleClass().remove("active"));
-                b.getStyleClass().add("active");
-                Ui.bezpecne(okno, nacitaj);
-            });
-            filter.getChildren().add(b);
-        }
-
+        ComboBox<FilterRoly> rola = new ComboBox<>();
+        rola.getItems().addAll(new FilterRoly("Všetci", null),
+                new FilterRoly("Majitelia účtov", Rola.MAJITEL), new FilterRoly("Operátori", Rola.OPERATOR));
+        rola.getSelectionModel().selectFirst();
+        rola.setOnAction(e -> {
+            stav.rola = rola.getValue().rola();
+            Ui.bezpecne(okno, nacitaj);
+        });
+        Button obnov = Ui.tlacidlo("Obnoviť", "button-secondary");
+        obnov.setOnAction(e -> Ui.bezpecne(okno, nacitaj));
+        HBox filter = new HBox(12, rola, hladat, obnov);
+        filter.setAlignment(Pos.CENTER_LEFT);
         Button novy = Ui.tlacidlo("Pridať klienta", "button-primary");
         novy.setOnAction(e -> okno.novyKlient());
         HBox hlavicka = Ui.hlavicka("Klienti banky", pocet, novy);
@@ -114,9 +135,8 @@ final class KlientiView {
                     setGraphic(null);
                     return;
                 }
-                Klient k = getTableRow().getItem();
                 Hyperlink h = new Hyperlink(item);
-                h.setOnAction(e -> okno.detailKlienta(k.id()));
+                h.setOnAction(e -> okno.detailKlienta(getTableRow().getItem().id()));
                 setGraphic(h);
                 setAlignment(Pos.CENTER_LEFT);
             }

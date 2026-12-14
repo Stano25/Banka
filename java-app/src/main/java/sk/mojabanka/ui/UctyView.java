@@ -19,23 +19,24 @@ final class UctyView {
         List<Ucet> ucty = okno.banka().ucty(k);
         VBox v = new VBox(16);
 
+        Button obnov = Ui.tlacidlo("Obnoviť", "button-secondary");
+        obnov.setOnAction(e -> okno.domov());
         if (k.jeOperator()) {
             Button otvor = Ui.tlacidlo("Otvoriť účet", "button-primary");
             otvor.setOnAction(e -> okno.novyUcet());
-            v.getChildren().add(Ui.hlavicka("Bankové účty", otvor));
+            v.getChildren().add(Ui.hlavicka("Bankové účty", obnov, otvor));
         } else {
-            v.getChildren().add(Ui.hlavicka("Moje účty"));
+            v.getChildren().add(Ui.hlavicka("Moje účty", obnov));
         }
         v.getChildren().add(TabulkaUctov.vytvor(okno, ucty));
 
         if (k.jeOperator() && !ucty.isEmpty()) {
-            String[] pokyn = { Pokyny.novy() };
+            String pokyn = Pokyny.novy();
             Button urok = Ui.tlacidlo("Pripísať úrok všetkým účtom", "button-secondary");
             urok.setOnAction(e -> {
                 if (!Ui.potvrd("Naozaj pripísať úrok všetkým účtom v banke?")) return;
                 Ui.bezpecne(okno, () -> {
-                    boolean ok = okno.banka().urok(k, null, pokyn[0]);
-                    pokyn[0] = Pokyny.novy();
+                    boolean ok = okno.banka().urok(k, null, pokyn);
                     okno.oznamPotom(ok ? "Úrok bol pripísaný." : "Tento pokyn už bol spracovaný.", false);
                     okno.domov();
                 });

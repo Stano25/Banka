@@ -23,10 +23,9 @@ final class PohybForm {
         sumaPole.setPromptText("0,00");
         Button vklad = Ui.tlacidlo("Vložiť peniaze", "button-primary");
         Button vyberBtn = Ui.tlacidlo("Vybrať peniaze", "button-secondary");
-        String[] pokyn = { Pokyny.novy() };   // jeden token na jedno odoslanie formulára
+        String pokyn = Pokyny.novy();   // jeden token na jedno odoslanie formulára
 
         Runnable po = () -> {
-            pokyn[0] = Pokyny.novy();
             if (pevnyUcet != null) okno.detailUctu(pevnyUcet); else okno.domov();
         };
 
@@ -34,7 +33,7 @@ final class PohybForm {
             Ui.bezpecne(okno, () -> {
                 String ucet = pevnyUcet != null ? pevnyUcet : ucetPole.getText().strip();
                 BigDecimal suma = BankaService.cislo(sumaPole.getText());
-                boolean vykonane = okno.banka().vklad(ucet, suma, pokyn[0]);
+                boolean vykonane = okno.banka().vklad(ucet, suma, pokyn);
                 okno.oznamPotom(vykonane ? "Vklad bol zaúčtovaný." : "Tento pokyn už bol spracovaný.", false);
                 po.run();
             });
@@ -42,7 +41,7 @@ final class PohybForm {
         vyberBtn.setOnAction(e -> {
             Ui.bezpecne(okno, () -> {
                 BigDecimal suma = BankaService.cislo(sumaPole.getText());
-                boolean vykonane = okno.banka().vyber(okno.klient(), pevnyUcet, suma, pokyn[0]);
+                boolean vykonane = okno.banka().vyber(okno.klient(), pevnyUcet, suma, pokyn);
                 okno.oznamPotom(vykonane ? "Výber bol zaúčtovaný." : "Tento pokyn už bol spracovaný.", false);
                 po.run();
             });

@@ -3,3 +3,8 @@
 /java-app/target/
 /python-web/.venv/
 /python-web/__pycache__/
+/java-app/.classpath
+/java-app/.project
+/java-app/.settings/
+/sql-database/*.db-*
+/sql-database/*.db

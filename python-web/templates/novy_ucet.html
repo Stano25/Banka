@@ -1,21 +1,40 @@
 {% extends "base.html" %}
 {% from "prvky.html" import ochrana with context %}
-{% block title %}Otvorenie účtu{% endblock %}
+{% block title %}{{ 'Úprava účtu' if ucet else 'Otvorenie účtu' }}{% endblock %}
 {% block content %}
-  <a class="back" href="{{ url_for('index') }}">← Prehľad účtov</a><h1>Otvorenie účtu</h1>
+  {% set majitel = request.form.get('majitel', ucet.id_majitela|string if ucet else '') %}
+  {% set typ = request.form.get('typ', ucet.typ_uctu if ucet else 'BEZNY') %}
+  {% if ucet %}
+    <a class="back" href="{{ url_for('detail_uctu', cislo_uctu=cislo_uctu) }}">← Detail účtu</a>
+  {% else %}
+    <a class="back" href="{{ url_for('index') }}">← Prehľad účtov</a>
+  {% endif %}
+  <h1>{{ 'Úprava účtu' if ucet else 'Otvorenie účtu' }}</h1>
   <form class="fields panel form-page" method="post">{{ ochrana() }}
-    <label>Číslo účtu<input name="ucet" maxlength="34" value="{{ cislo_uctu }}" required></label>
+    <label>Číslo účtu
+      {% if ucet %}
+        <input value="{{ cislo_uctu }}" readonly>
+      {% else %}
+        <input name="ucet" maxlength="34" value="{{ cislo_uctu }}" required>
+      {% endif %}
+    </label>
     <label>Majiteľ<select name="majitel" required><option value="">Vyberte klienta</option>
-      {% for k in osoby %}<option value="{{ k.id }}" {% if request.form.get('majitel') == k.id|string %}selected{% endif %}>{{ k.meno }} {{ k.priezvisko }} ({{ k.email }})</option>{% endfor %}
+      {% for k in osoby %}<option value="{{ k.id }}" {% if majitel == k.id|string %}selected{% endif %}>{{ k.meno }} {{ k.priezvisko }} ({{ k.email }})</option>{% endfor %}
     </select></label>
-    <label>Typ účtu<select name="typ">{% for kod,nazov in typy.items() %}<option value="{{ kod }}" {% if request.form.get('typ') == kod %}selected{% endif %}>{{ nazov }}</option>{% endfor %}</select></label>
-    {% for kod,nazov in [('zostatok','Počiatočný zostatok (€)'), ('urok','Úrok (%)')] %}
-      <label>{{ nazov }}<input name="{{ kod }}" value="{{ request.form.get(kod,'0') }}" inputmode="decimal" required></label>
-    {% endfor %}
+    <label>Typ účtu<select name="typ">{% for kod,nazov in typy.items() %}<option value="{{ kod }}" {% if typ == kod %}selected{% endif %}>{{ nazov }}</option>{% endfor %}</select></label>
+    {% if not ucet %}
+      <label>Počiatočný zostatok (€)<input name="zostatok" value="{{ request.form.get('zostatok', '0') }}" inputmode="decimal" required></label>
+    {% endif %}
+    <label>Úrok (%)<input name="urok" value="{{ request.form.get('urok', ucet.urok if ucet else 0) }}" inputmode="decimal" required></label>
     <fieldset><legend>Pre účet s prečerpaním</legend>
-      <label>Limit prečerpania (€)<input name="limit" value="{{ request.form.get('limit','0') }}" inputmode="decimal"></label>
-      <label>Úrok v mínuse (%)<input name="urok_minus" value="{{ request.form.get('urok_minus','0') }}" inputmode="decimal"></label>
+      <label>Limit prečerpania (€)<input name="limit" value="{{ request.form.get('limit', ucet.limit_precerpania or 0 if ucet else 0) }}" inputmode="decimal"></label>
+      <label>Úrok v mínuse (%)<input name="urok_minus" value="{{ request.form.get('urok_minus', ucet.urok_v_minuse or 0 if ucet else 0) }}" inputmode="decimal"></label>
     </fieldset>
-    <button>Otvoriť účet</button>
+    <div class="actions">
+      <button type="submit">{{ 'Uložiť zmeny' if ucet else 'Otvoriť účet' }}</button>
+      {% if ucet %}
+        <a class="button secondary" href="{{ url_for('detail_uctu', cislo_uctu=cislo_uctu) }}">Zrušiť</a>
+      {% endif %}
+    </div>
   </form>
 {% endblock %}

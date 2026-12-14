@@ -14,7 +14,10 @@ import javafx.scene.layout.*;
 import javafx.stage.Stage;
 import sk.mojabanka.db.Databaza;
 import sk.mojabanka.model.Klient;
+import sk.mojabanka.service.BankaException;
 import sk.mojabanka.service.BankaService;
+
+import java.util.function.Supplier;
 
 /**
  * Hlavné okno JavaFX aplikácie "Moja banka". Používa rovnakú SQLite databázu a rovnaké pravidlá
@@ -26,6 +29,7 @@ public class MojaBankaApp extends Application implements Okno {
     private final HBox hlavicka = new HBox(16);
     private final VBox oznamBox = new VBox();
     private final VBox obsah = new VBox();
+    private ScrollPane scroll;
     private boolean ponechatOznam;
 
     @Override
@@ -46,7 +50,7 @@ public class MojaBankaApp extends Application implements Okno {
         HBox stred = new HBox(stranka);
         stred.setAlignment(Pos.TOP_CENTER);
         HBox.setHgrow(stranka, Priority.ALWAYS);
-        ScrollPane scroll = new ScrollPane(stred);
+        scroll = new ScrollPane(stred);
         scroll.setFitToWidth(true);
 
         BorderPane root = new BorderPane(scroll);
@@ -99,10 +103,30 @@ public class MojaBankaApp extends Application implements Okno {
         return b;
     }
 
-    private void ukaz(Node n) {
-        if (!ponechatOznam) oznamBox.getChildren().clear();
-        ponechatOznam = false;
-        obsah.getChildren().setAll(n);
+    /** Chyba pri načítaní (napr. zmazaný účet z webu) nesmie prekryť stránku prázdnym panelom. */
+    private void ukaz(Supplier<Node> stranka) {
+        try {
+            if (klient != null) {
+                Klient aktualny = banka.prihlasenyKlient(klient);
+                if (!klient.equals(aktualny)) {
+                    klient = aktualny;
+                    zostavHlavicku();
+                }
+            }
+            Node n = stranka.get();
+            if (!ponechatOznam) oznamBox.getChildren().clear();
+            ponechatOznam = false;
+            obsah.getChildren().setAll(n);
+            scroll.setVvalue(0);
+        } catch (BankaException e) {
+            // Pri zrušenom účte stačí obnoviť prehľad. Neplatné prihlásenie ukončíme.
+            try {
+                obsah.getChildren().setAll(UctyView.vytvor(this));
+            } catch (BankaException neplatnePrihlasenie) {
+                odhlas();
+            }
+            oznam(e.getMessage(), true);
+        }
     }
 
     // ------------------------------------------------------------------ Okno
@@ -129,21 +153,31 @@ public class MojaBankaApp extends Application implements Okno {
 
     @Override
     public void domov() {
-        ukaz(klient == null ? PrihlasenieView.vytvor(this) : UctyView.vytvor(this));
+        ukaz(() -> klient == null ? PrihlasenieView.vytvor(this) : UctyView.vytvor(this));
     }
 
-    @Override public void detailUctu(String cisloUctu) { ukaz(UcetView.vytvor(this, cisloUctu)); }
+    @Override public void detailUctu(String cisloUctu) { ukaz(() -> UcetView.vytvor(this, cisloUctu)); }
 
-    @Override public void klienti() { ukaz(KlientiView.vytvor(this)); }
+    @Override public void klienti() { ukaz(() -> KlientiView.vytvor(this)); }
 
-    @Override public void detailKlienta(int id) { ukaz(KlientView.vytvor(this, id)); }
+    @Override public void detailKlienta(int id) { ukaz(() -> KlientView.vytvor(this, id)); }
 
-    @Override public void novyKlient() { ukaz(NovyKlientView.vytvor(this)); }
+    @Override public void novyKlient() { ukaz(() -> NovyKlientView.vytvor(this, null)); }
 
-    @Override public void novyUcet() { ukaz(NovyUcetView.vytvor(this)); }
+    @Override public void upravKlienta(int id) {
+        ukaz(() -> NovyKlientView.vytvor(this, banka.klient(klient, id)));
+    }
+
+    @Override public void novyUcet() { ukaz(() -> NovyUcetView.vytvor(this, null)); }
+
+    @Override public void upravUcet(String cislo) {
+        ukaz(() -> NovyUcetView.vytvor(this, banka.ucet(klient, cislo)));
+    }
 
     @Override
     public void oznam(String text, boolean chyba) {
+        ponechatOznam = false;
+        scroll.setVvalue(0);
         Label l = new Label(text);
         l.setWrapText(true);
         l.setMaxWidth(Double.MAX_VALUE);

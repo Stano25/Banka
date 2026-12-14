@@ -4,6 +4,8 @@ import org.sqlite.SQLiteErrorCode;
 import org.sqlite.SQLiteException;
 import sk.mojabanka.db.Databaza;
 import sk.mojabanka.db.Hesla;
+import sk.mojabanka.db.KlientDao;
+import sk.mojabanka.db.UcetDao;
 import sk.mojabanka.model.Klient;
 import sk.mojabanka.model.Rola;
 import sk.mojabanka.model.TypUctu;
@@ -15,39 +17,19 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-/**
- * Celá biznis logika banky. Pravidlá a SQL zodpovedajú Python webu (app.py), aby obe aplikácie
- * nad spoločnou databázou správali rovnako: zostatky sa menia priamo v SQL (ROUND na 2 miesta),
- * každý pokyn sa vykoná najviac raz (tabuľka vykonane_pokyny).
- */
+/** Pravidlá banky a hranice transakcií. JavaFX pracuje iba s touto službou. */
 public final class BankaService {
-    private static final String UCTY_SQL = """
-            SELECT u.*, k.meno, k.priezvisko FROM ucty u
-            JOIN klienti k ON k.id = u.id_majitela
-            """;
-    private static final String KLIENTI_SQL = """
-            SELECT k.id, k.meno, k.priezvisko, k.email, k.pristupove_prava,
-                   p.datum_narodenia, p.adresa, p.telefon
-            FROM klienti k LEFT JOIN profily p ON p.id_klienta = k.id
-            """;
     private static final Pattern CISLO = Pattern.compile("-?[0-9]{1,10}(?:\\.[0-9]{1,2})?");
-    private static final Pattern EMAIL = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");
+    private static final Pattern EMAIL = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+", Pattern.UNICODE_CHARACTER_CLASS);
     private static final Pattern CISLO_UCTU = Pattern.compile("[a-zA-Z0-9-]{1,34}");
     private static final Pattern DATUM = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}");
-    /** Povolené kľúče zoradenia klientov -> SQL stĺpec (rovnako ako vo webe). */
-    private static final Map<String, String> PORADIE = Map.of(
-            "meno", "k.meno", "priezvisko", "k.priezvisko", "email", "k.email",
-            "rola", "k.pristupove_prava", "id", "k.id", "vek", "p.datum_narodenia");
-
     @FunctionalInterface
     private interface SqlPraca<T> {
         T vykonaj(Connection c) throws SQLException;
@@ -60,7 +42,9 @@ public final class BankaService {
         db.zabezpecSchemu();
     }
 
-    public Databaza databaza() { return db; }
+    public Klient prihlasenyKlient(Klient k) {
+        return citaj(c -> aktualny(c, k));
+    }
 
     // ------------------------------------------------------------------ pomocné
 
@@ -90,6 +74,9 @@ public final class BankaService {
     }
 
     private static BankaException chyba(SQLException e) {
+        if (kod(e, SQLiteErrorCode.SQLITE_CONSTRAINT_UNIQUE)) {
+            return new BankaException("Tento e-mail už používa iný klient.");
+        }
         return new BankaException("Chyba databázy: " + e.getMessage());
     }
 
@@ -119,41 +106,28 @@ public final class BankaService {
         return new BigDecimal(h);
     }
 
-    private static BigDecimal peniaze(double d) {
-        return BigDecimal.valueOf(d).setScale(2, RoundingMode.HALF_UP);
+    // Obrazovka môže zostať otvorená aj po zmazaní používateľa cez web.
+    private static Klient aktualny(Connection c, Klient k) throws SQLException {
+        if (k == null) throw new BankaException("Najprv sa prihláste.");
+        return KlientDao.najdi(c, k.id()).filter(osoba -> osoba.rola() == k.rola())
+                .orElseThrow(() -> new BankaException("Prihlásenie už neplatí. Prihláste sa znova."));
     }
 
-    private static Ucet mapUcet(ResultSet rs) throws SQLException {
-        return new Ucet(rs.getString("cislo_uctu"), rs.getInt("id_majitela"),
-                TypUctu.valueOf(rs.getString("typ_uctu")),
-                peniaze(rs.getDouble("zostatok")), peniaze(rs.getDouble("urok")),
-                peniaze(rs.getDouble("limit_precerpania")), peniaze(rs.getDouble("urok_v_minuse")),
-                rs.getString("meno") + " " + rs.getString("priezvisko"));
-    }
-
-    private static Klient mapKlient(ResultSet rs) throws SQLException {
-        String datum = rs.getString("datum_narodenia");
-        return new Klient(rs.getInt("id"), rs.getString("meno"), rs.getString("priezvisko"),
-                rs.getString("email"), Rola.zKodu(rs.getString("pristupove_prava")),
-                datum == null || datum.isBlank() ? null : LocalDate.parse(datum),
-                rs.getString("adresa"), rs.getString("telefon"));
-    }
-
-    private static void vyzadujOperatora(Klient k) {
-        if (k == null || !k.jeOperator()) throw new BankaException("Túto akciu môže vykonať iba operátor banky.");
+    private static void operator(Connection c, Klient k) throws SQLException {
+        if (!aktualny(c, k).jeOperator()) throw new BankaException("Túto akciu môže vykonať iba operátor banky.");
     }
 
     // ------------------------------------------------------------------ prihlásenie
 
     /** Vráti prihláseného klienta alebo prázdne Optional pri nesprávnom e-maile/hesle. */
     public Optional<Klient> prihlas(String email, String heslo) {
-        if (email == null || heslo == null) return Optional.empty();
+        if (email == null || heslo == null || heslo.isEmpty()) return Optional.empty();
         return citaj(c -> {
             int id;
             String ulozene;
             try (PreparedStatement ps = c.prepareStatement(
                     "SELECT id, heslo FROM klienti WHERE email = ? COLLATE NOCASE")) {
-                ps.setString(1, email.strip());
+                ps.setString(1, email.strip().toLowerCase(Locale.ROOT));
                 try (ResultSet rs = ps.executeQuery()) {
                     if (!rs.next()) return Optional.<Klient>empty();
                     id = rs.getInt("id");
@@ -163,6 +137,9 @@ public final class BankaService {
             boolean platne;
             if (Hesla.jeHash(ulozene)) {
                 platne = Hesla.over(ulozene, heslo);
+            } else if (ulozene.startsWith("pbkdf2:") || ulozene.startsWith("scrypt:")
+                    || ulozene.startsWith("$2") || ulozene.startsWith("$argon2")) {
+                return Optional.empty();
             } else {
                 // Staršie účty s heslom v čistom texte prevedieme na hash pri úspešnom prihlásení.
                 platne = Hesla.rovnake(ulozene, heslo);
@@ -175,256 +152,175 @@ public final class BankaService {
                     }
                 }
             }
-            return platne ? najdiKlienta(c, id) : Optional.<Klient>empty();
+            return platne ? KlientDao.najdi(c, id) : Optional.<Klient>empty();
         });
     }
 
-    private static Optional<Klient> najdiKlienta(Connection c, int id) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement(KLIENTI_SQL + " WHERE k.id = ?")) {
-            ps.setInt(1, id);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? Optional.of(mapKlient(rs)) : Optional.empty();
-            }
-        }
-    }
+    // Účty a pohyby
 
-    public Optional<Klient> klient(int id) {
-        return citaj(c -> najdiKlienta(c, id));
-    }
-
-    // ------------------------------------------------------------------ účty
-
-    /** Operátor vidí všetky účty, majiteľ iba svoje. */
     public List<Ucet> ucty(Klient k) {
+        return citaj(c -> UcetDao.zoznam(c, aktualny(c, k).jeOperator() ? null : k.id()));
+    }
+
+    public List<Ucet> uctyKlienta(Klient k, int id) {
         return citaj(c -> {
-            boolean vsetky = k.jeOperator();
-            try (PreparedStatement ps = c.prepareStatement(
-                    UCTY_SQL + (vsetky ? "" : " WHERE id_majitela = ?") + " ORDER BY cislo_uctu")) {
-                if (!vsetky) ps.setInt(1, k.id());
-                return zoznamUctov(ps);
-            }
+            operator(c, k);
+            return UcetDao.zoznam(c, id);
         });
     }
 
-    public List<Ucet> uctyKlienta(Klient prihlaseny, int idKlienta) {
-        vyzadujOperatora(prihlaseny);
-        return citaj(c -> {
-            try (PreparedStatement ps = c.prepareStatement(UCTY_SQL + " WHERE id_majitela=? ORDER BY cislo_uctu")) {
-                ps.setInt(1, idKlienta);
-                return zoznamUctov(ps);
-            }
-        });
+    private static Ucet pristupnyUcet(Connection c, Klient k, String cislo) throws SQLException {
+        Klient osoba = aktualny(c, k);
+        return UcetDao.najdi(c, cislo).filter(u -> osoba.jeOperator() || osoba.id() == u.idMajitela())
+                .orElseThrow(() -> new BankaException("Účet sa nenašiel."));
     }
 
-    private static List<Ucet> zoznamUctov(PreparedStatement ps) throws SQLException {
-        List<Ucet> zoznam = new ArrayList<>();
-        try (ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) zoznam.add(mapUcet(rs));
+    public Ucet ucet(Klient k, String cislo) {
+        return citaj(c -> pristupnyUcet(c, k, cislo));
+    }
+
+    private static void overSumu(BigDecimal suma) {
+        if (suma == null || suma.signum() <= 0) throw new BankaException("Suma musí byť väčšia ako nula.");
+        if (suma.scale() > 2 || suma.precision() - suma.scale() > 10) {
+            throw new BankaException("Skontrolujte veľkosť sumy a počet desatinných miest.");
         }
-        return zoznam;
     }
 
-    private static Ucet pristupnyUcet(Connection c, Klient k, String cisloUctu) throws SQLException {
-        if (k == null) throw new BankaException("Najprv sa prihláste.");
-        try (PreparedStatement ps = c.prepareStatement(UCTY_SQL + " WHERE cislo_uctu=?")) {
-            ps.setString(1, cisloUctu);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    Ucet u = mapUcet(rs);
-                    if (k.jeOperator() || u.idMajitela() == k.id()) return u;
-                }
-            }
+    private static void ulozZostatok(Connection c, Ucet u, BigDecimal suma) throws SQLException {
+        // Rovnaké zaokrúhľovanie ako v peniaze.py. SQLite REAL má obmedzenú presnosť.
+        BigDecimal centy = suma.setScale(2, RoundingMode.HALF_UP);
+        if (centy.abs().compareTo(BigDecimal.TEN.pow(13)) >= 0) {
+            throw new BankaException("Výsledný zostatok je mimo podporovaného rozsahu.");
         }
-        throw new BankaException("Účet sa nenašiel.");
+        UcetDao.zostatok(c, u.cisloUctu(), centy);
     }
 
-    public Ucet ucet(Klient k, String cisloUctu) {
-        return citaj(c -> pristupnyUcet(c, k, cisloUctu));
-    }
-
-    /**
-     * Vklad môže urobiť ktokoľvek, aj neprihlásený.
-     * @return false, ak bol tento pokyn už spracovaný (nič sa nezmenilo)
-     */
-    public boolean vklad(String cisloUctu, BigDecimal suma, String pokyn) {
-        if (cisloUctu == null || cisloUctu.isBlank()) throw new BankaException("Zadajte číslo účtu.");
-        if (suma.signum() <= 0) throw new BankaException("Suma musí byť väčšia ako nula.");
+    /** Verejný vklad nevracia informácie o majiteľovi ani zostatku. */
+    public boolean vklad(String cislo, BigDecimal suma, String pokyn) {
+        if (cislo == null || cislo.isBlank()) throw new BankaException("Zadajte číslo účtu.");
+        overSumu(suma);
         return transakcia(c -> {
             if (!novyPokyn(c, pokyn)) return false;
-            try (PreparedStatement ps = c.prepareStatement(
-                    "UPDATE ucty SET zostatok=ROUND(zostatok + ?,2) WHERE cislo_uctu=?")) {
-                ps.setString(1, suma.toPlainString());
-                ps.setString(2, cisloUctu.strip());
-                if (ps.executeUpdate() == 0) throw new BankaException("Účet s týmto číslom neexistuje.");
+            Ucet u = UcetDao.najdi(c, cislo.strip())
+                    .orElseThrow(() -> new BankaException("Účet s týmto číslom neexistuje."));
+            ulozZostatok(c, u, u.zostatok().add(suma));
+            return true;
+        });
+    }
+
+    public boolean vyber(Klient k, String cislo, BigDecimal suma, String pokyn) {
+        if (k == null || k.jeOperator()) throw new BankaException("Výber môže vykonať iba majiteľ účtu.");
+        overSumu(suma);
+        return transakcia(c -> {
+            if (!novyPokyn(c, pokyn)) return false;
+            Ucet u = pristupnyUcet(c, k, cislo);
+            BigDecimal zostatok = u.zostatok().subtract(suma);
+            BigDecimal minimum = u.jeMinus() ? u.limitPrecerpania().negate() : BigDecimal.ZERO;
+            if (zostatok.compareTo(minimum) < 0) {
+                throw new BankaException("Na účte nie je dostatok disponibilných prostriedkov.");
+            }
+            ulozZostatok(c, u, zostatok);
+            return true;
+        });
+    }
+
+    /** Pri null sa úročia všetky účty naraz. Chyba jedného zruší celú dávku. */
+    public boolean urok(Klient k, String cislo, String pokyn) {
+        return transakcia(c -> {
+            operator(c, k);
+            if (!novyPokyn(c, pokyn)) return false;
+            List<Ucet> ucty = cislo == null ? UcetDao.zoznam(c, null) : List.of(pristupnyUcet(c, k, cislo));
+            for (Ucet u : ucty) {
+                BigDecimal sadzba = u.zostatok().signum() < 0 ? u.urokVMinuse() : u.urok();
+                ulozZostatok(c, u, u.zostatok().multiply(BigDecimal.ONE.add(sadzba.movePointLeft(2))));
             }
             return true;
         });
     }
 
-    /** Výber môže urobiť iba majiteľ účtu; nesmie prekročiť zostatok (resp. limit prečerpania). */
-    public boolean vyber(Klient k, String cisloUctu, BigDecimal suma, String pokyn) {
-        if (k == null || k.rola() != Rola.MAJITEL) throw new BankaException("Výber môže vykonať iba majiteľ účtu.");
-        if (suma.signum() <= 0) throw new BankaException("Suma musí byť väčšia ako nula.");
-        return transakcia(c -> {
-            if (!novyPokyn(c, pokyn)) return false;
-            if (pristupnyUcet(c, k, cisloUctu).idMajitela() != k.id()) {
-                throw new BankaException("Výber môže vykonať iba majiteľ účtu.");
-            }
-            try (PreparedStatement ps = c.prepareStatement("""
-                    UPDATE ucty SET zostatok = ROUND(zostatok - ?, 2)
-                    WHERE cislo_uctu = ? AND id_majitela = ?
-                    AND ROUND(zostatok - ?, 2) >= -CASE WHEN typ_uctu='MINUS' THEN limit_precerpania ELSE 0 END
-                    """)) {
-                ps.setString(1, suma.toPlainString());
-                ps.setString(2, cisloUctu);
-                ps.setInt(3, k.id());
-                ps.setString(4, suma.toPlainString());
-                if (ps.executeUpdate() == 0) {
-                    throw new BankaException("Na účte nie je dostatok disponibilných prostriedkov.");
-                }
-            }
-            return true;
-        });
-    }
-
-    /** Pripíše úrok jednému účtu (cisloUctu) alebo všetkým (cisloUctu == null). Iba operátor. */
-    public boolean urok(Klient k, String cisloUctu, String pokyn) {
-        vyzadujOperatora(k);
-        final String sql = """
-                UPDATE ucty SET zostatok = ROUND(zostatok * (1 +
-                CASE WHEN zostatok < 0 THEN urok_v_minuse ELSE urok END / 100.0), 2)""";
-        return transakcia(c -> {
-            if (!novyPokyn(c, pokyn)) return false;
-            if (cisloUctu != null) {
-                pristupnyUcet(c, k, cisloUctu);
-                try (PreparedStatement ps = c.prepareStatement(sql + " WHERE cislo_uctu=?")) {
-                    ps.setString(1, cisloUctu);
-                    ps.executeUpdate();
-                }
-            } else {
-                try (Statement s = c.createStatement()) {
-                    s.executeUpdate(sql);
-                }
-            }
-            return true;
-        });
-    }
-
-    /** Zrušenie účtu; na potvrdenie treba zopakovať jeho číslo. Iba operátor. */
-    public void zrusUcet(Klient k, String cisloUctu, String potvrdenie) {
-        vyzadujOperatora(k);
-        if (!cisloUctu.equals(potvrdenie == null ? "" : potvrdenie.strip())) {
-            throw new BankaException("Na potvrdenie zadajte číslo rušeného účtu.");
-        }
+    public void zrusUcet(Klient k, String cislo, String potvrdenie) {
         transakcia(c -> {
-            try (PreparedStatement ps = c.prepareStatement("DELETE FROM ucty WHERE cislo_uctu=?")) {
-                ps.setString(1, cisloUctu);
-                ps.executeUpdate();
+            operator(c, k);
+            if (!cislo.equals(text(potvrdenie))) {
+                throw new BankaException("Na potvrdenie zadajte číslo rušeného účtu.");
             }
+            if (!UcetDao.zrus(c, cislo)) throw new BankaException("Účet sa nenašiel.");
             return null;
         });
+    }
+
+    public String dalsieCisloUctu() {
+        return citaj(UcetDao::dalsieCislo);
     }
 
     public record NovyUcet(String cisloUctu, int idMajitela, TypUctu typ, String zostatok, String urok,
                            String limit, String urokVMinuse) { }
 
-    /** Otvorí účet. Pri obsadenom čísle vyhodí {@link CisloObsadeneException}. */
     public String otvorUcet(Klient k, NovyUcet n) {
-        vyzadujOperatora(k);
-        String ucet = n.cisloUctu() == null ? "" : n.cisloUctu().strip();
-        if (!CISLO_UCTU.matcher(ucet).matches() || n.typ() == null) {
-            throw new BankaException("Skontrolujte číslo a typ účtu.");
-        }
-        Klient vlastnik = klient(n.idMajitela()).orElse(null);
-        if (vlastnik == null || vlastnik.rola() != Rola.MAJITEL) throw new BankaException("Vyberte majiteľa účtu.");
-        boolean minus = n.typ() == TypUctu.MINUS;
-        BigDecimal limit = minus ? cislo(n.limit()) : BigDecimal.ZERO;
-        BigDecimal urokMinus = minus ? cislo(n.urokVMinuse()) : BigDecimal.ZERO;
-        BigDecimal suma = cislo(n.zostatok());
-        BigDecimal urok = cislo(n.urok());
-        if (limit.signum() < 0 || urok.signum() < 0 || urokMinus.signum() < 0 || suma.compareTo(limit.negate()) < 0) {
-            throw new BankaException("Skontrolujte zostatok, úrok a limit prečerpania.");
-        }
-        try (Connection c = db.spojenie()) {
-            c.setAutoCommit(false);
-            try (PreparedStatement ps = c.prepareStatement("INSERT INTO ucty VALUES (?,?,?,?,?,?,?)")) {
-                ps.setString(1, ucet);
-                ps.setInt(2, n.idMajitela());
-                ps.setString(3, n.typ().name());
-                ps.setString(4, suma.toPlainString());
-                ps.setString(5, urok.toPlainString());
-                ps.setString(6, limit.toPlainString());
-                ps.setString(7, urokMinus.toPlainString());
-                ps.executeUpdate();
-                c.commit();
+        String cislo = text(n.cisloUctu());
+        if (!CISLO_UCTU.matcher(cislo).matches()) throw new BankaException("Skontrolujte číslo účtu.");
+        return transakcia(c -> {
+            operator(c, k);
+            try {
+                ulozUcet(c, cislo, n, null);
             } catch (SQLException e) {
-                c.rollback();
+                if (kod(e, SQLiteErrorCode.SQLITE_CONSTRAINT_PRIMARYKEY)) throw new CisloObsadeneException();
                 throw e;
             }
-        } catch (SQLException e) {
-            if (kod(e, SQLiteErrorCode.SQLITE_CONSTRAINT_PRIMARYKEY)) throw new CisloObsadeneException();
-            if (kod(e, SQLiteErrorCode.SQLITE_CONSTRAINT_FOREIGNKEY)) {
-                throw new BankaException("Účet sa nepodarilo otvoriť. Skontrolujte vybraného majiteľa.");
-            }
-            throw chyba(e);
-        }
-        return ucet;
-    }
-
-    /** Navrhne ďalšie voľné číslo účtu vo formáte SK + 14 číslic (port z python-web/db.py). */
-    public String dalsieCisloUctu() {
-        return citaj(c -> {
-            String vzor = "SK" + "[0-9]".repeat(14);
-            String posledne;
-            try (PreparedStatement ps = c.prepareStatement("SELECT MAX(cislo_uctu) FROM ucty WHERE cislo_uctu GLOB ?")) {
-                ps.setString(1, vzor);
-                try (ResultSet rs = ps.executeQuery()) {
-                    posledne = rs.next() ? rs.getString(1) : null;
-                }
-            }
-            if (posledne == null) return "SK10000000000001";
-            if (!posledne.equals("SK99999999999999")) {
-                return String.format("SK%014d", Long.parseLong(posledne.substring(2)) + 1);
-            }
-            long kandidat = 1;
-            try (PreparedStatement ps = c.prepareStatement(
-                    "SELECT cislo_uctu FROM ucty WHERE cislo_uctu GLOB ? ORDER BY cislo_uctu")) {
-                ps.setString(1, vzor);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        long hodnota = Long.parseLong(rs.getString(1).substring(2));
-                        if (hodnota > kandidat) break;
-                        if (hodnota == kandidat) kandidat++;
-                    }
-                }
-            }
-            return kandidat < 100_000_000_000_000L ? String.format("SK%014d", kandidat) : "";
+            return cislo;
         });
     }
 
-    // ------------------------------------------------------------------ klienti
+    public void upravUcet(Klient k, String cislo, NovyUcet n) {
+        transakcia(c -> {
+            operator(c, k);
+            // Rozhoduje aktuálny zostatok v DB, nie hodnota pri otvorení formulára.
+            ulozUcet(c, cislo, n, pristupnyUcet(c, k, cislo));
+            return null;
+        });
+    }
 
-    /**
-     * Zoznam klientov (iba operátor).
-     * @param rola filter roly alebo null pre všetkých
-     * @param kluc meno | priezvisko | email | rola | id | vek
-     */
-    public List<Klient> klienti(Klient k, Rola rola, String kluc, boolean zostupne) {
-        vyzadujOperatora(k);
-        if (!PORADIE.containsKey(kluc)) kluc = "priezvisko";
-        // Vek sa radí podľa dátumu narodenia, preto je smer opačný (rovnako ako vo webe).
-        String smer = zostupne != kluc.equals("vek") ? "DESC" : "ASC";
-        String sql = KLIENTI_SQL + (rola != null ? " WHERE k.pristupove_prava=?" : "")
-                + " ORDER BY " + PORADIE.get(kluc) + " " + smer + ", k.priezvisko, k.meno, k.id";
+    private static void ulozUcet(Connection c, String cislo, NovyUcet n, Ucet povodny) throws SQLException {
+        Klient vlastnik = KlientDao.najdi(c, n.idMajitela())
+                .orElseThrow(() -> new BankaException("Vyberte majiteľa účtu."));
+        if (vlastnik.jeOperator() && (povodny == null || povodny.idMajitela() != vlastnik.id())) {
+            throw new BankaException("Vyberte majiteľa účtu.");
+        }
+        if (n.typ() == null) throw new BankaException("Vyberte typ účtu.");
+        boolean minus = n.typ() == TypUctu.MINUS;
+        BigDecimal limit = minus ? cislo(n.limit()) : BigDecimal.ZERO;
+        BigDecimal urokMinus = minus ? cislo(n.urokVMinuse()) : BigDecimal.ZERO;
+        BigDecimal suma = povodny == null ? cislo(n.zostatok()) : povodny.zostatok();
+        BigDecimal urok = cislo(n.urok());
+        if (limit.signum() < 0 || urok.signum() < 0 || urokMinus.signum() < 0) {
+            throw new BankaException("Úrok a limit prečerpania musia byť nezáporné.");
+        }
+        // Úrok môže zvýšiť dlh nad limit. Vtedy možno upraviť sadzbu, ale nie znížiť limit.
+        if (suma.compareTo(limit.negate()) < 0
+                && (!minus || povodny == null || limit.compareTo(povodny.limitPrecerpania()) < 0)) {
+            throw new BankaException("Zostatok je pod povoleným limitom.");
+        }
+        Ucet u = new Ucet(cislo, vlastnik.id(), n.typ(), suma, urok, limit, urokMinus, vlastnik.celeMeno());
+        UcetDao.uloz(c, u, povodny == null);
+    }
+
+    // Klienti
+
+    public Klient klient(Klient k, int id) {
         return citaj(c -> {
-            try (PreparedStatement ps = c.prepareStatement(sql)) {
-                if (rola != null) ps.setString(1, rola.kod());
-                List<Klient> zoznam = new ArrayList<>();
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) zoznam.add(mapKlient(rs));
-                }
-                return zoznam;
-            }
+            operator(c, k);
+            return vyzadujKlienta(c, id);
+        });
+    }
+
+    private static Klient vyzadujKlienta(Connection c, int id) throws SQLException {
+        return KlientDao.najdi(c, id).orElseThrow(() -> new BankaException("Klient sa nenašiel."));
+    }
+
+    public List<Klient> klienti(Klient k, Rola rola, String kluc, boolean zostupne) {
+        return citaj(c -> {
+            operator(c, k);
+            return KlientDao.zoznam(c, rola, kluc, zostupne);
         });
     }
 
@@ -432,64 +328,64 @@ public final class BankaService {
         return klienti(k, Rola.MAJITEL, "priezvisko", false);
     }
 
-    public record NovyKlient(String meno, String priezvisko, String email, String heslo, Rola rola,
-                             String datum, String adresa, String telefon) { }
+    private static String text(String s) { return s == null ? "" : s.strip(); }
 
-    /** Pridá klienta s profilom. Vráti jeho ID. Iba operátor. */
-    public int pridajKlienta(Klient k, NovyKlient n) {
-        vyzadujOperatora(k);
-        String meno = n.meno().strip(), priezvisko = n.priezvisko().strip();
-        String email = n.email().strip().toLowerCase();
-        String datum = n.datum() == null ? "" : n.datum().strip();
-        if (meno.isEmpty() || priezvisko.isEmpty() || n.heslo().isEmpty() || n.rola() == null
-                || !EMAIL.matcher(email).matches()) {
-            throw new BankaException("Skontrolujte meno, priezvisko, e-mail, heslo a rolu.");
+    public record UdajeKlienta(String meno, String priezvisko, String email,
+                              String datum, String adresa, String telefon) { }
+
+    private static Klient overKlienta(int id, UdajeKlienta n, Rola rola) {
+        String email = text(n.email()).toLowerCase(Locale.ROOT);
+        if (text(n.meno()).isEmpty() || text(n.priezvisko()).isEmpty() || !EMAIL.matcher(email).matches()) {
+            throw new BankaException("Skontrolujte meno, priezvisko a e-mail.");
         }
-        try {
-            if (!datum.isEmpty()) {
-                if (!DATUM.matcher(datum).matches() || LocalDate.parse(datum).isAfter(LocalDate.now())) {
-                    throw new BankaException("Skontrolujte dátum narodenia.");
-                }
-            }
-        } catch (DateTimeParseException e) {
-            throw new BankaException("Skontrolujte dátum narodenia.");
-        }
-        String hash = Hesla.zahesluj(n.heslo());   // pomalé (1 000 000 iterácií) - mimo transakcie
-        try (Connection c = db.spojenie()) {
-            c.setAutoCommit(false);
+        String datum = text(n.datum());
+        LocalDate narodenie = null;
+        if (!datum.isEmpty()) {
             try {
-                int id;
-                try (PreparedStatement ps = c.prepareStatement(
-                        "INSERT INTO klienti (meno,priezvisko,email,heslo,pristupove_prava) VALUES (?,?,?,?,?)")) {
-                    ps.setString(1, meno);
-                    ps.setString(2, priezvisko);
-                    ps.setString(3, email);
-                    ps.setString(4, hash);
-                    ps.setString(5, n.rola().kod());
-                    ps.executeUpdate();
-                    try (Statement s = c.createStatement(); ResultSet kluce = s.executeQuery("SELECT last_insert_rowid()")) {
-                        kluce.next();
-                        id = kluce.getInt(1);
-                    }
-                }
-                try (PreparedStatement ps = c.prepareStatement("INSERT INTO profily VALUES (?,?,?,?)")) {
-                    ps.setInt(1, id);
-                    ps.setString(2, datum.isEmpty() ? null : datum);
-                    ps.setString(3, n.adresa() == null ? "" : n.adresa().strip());
-                    ps.setString(4, n.telefon() == null ? "" : n.telefon().strip());
-                    ps.executeUpdate();
-                }
-                c.commit();
-                return id;
-            } catch (SQLException | RuntimeException e) {
-                c.rollback();
-                throw e;
+                narodenie = LocalDate.parse(datum);
+            } catch (DateTimeParseException e) {
+                throw new BankaException("Skontrolujte dátum narodenia.");
             }
-        } catch (SQLException e) {
-            if (kod(e, SQLiteErrorCode.SQLITE_CONSTRAINT_UNIQUE)) {
-                throw new BankaException("Tento e-mail už používa iný klient.");
+            if (!DATUM.matcher(datum).matches() || narodenie.getYear() < 1 || narodenie.isAfter(LocalDate.now())) {
+                throw new BankaException("Skontrolujte dátum narodenia.");
             }
-            throw chyba(e);
         }
+        return new Klient(id, text(n.meno()), text(n.priezvisko()), email, rola, narodenie,
+                text(n.adresa()), text(n.telefon()));
+    }
+
+    public int pridajKlienta(Klient k, UdajeKlienta n, Rola rola, String heslo) {
+        if (k == null || !k.jeOperator()) throw new BankaException("Klienta môže pridať len operátor.");
+        if (rola == null || heslo == null || heslo.isEmpty()) throw new BankaException("Vyplňte heslo a rolu.");
+        Klient novy = overKlienta(0, n, rola);
+        String hash = Hesla.zahesluj(heslo);  // Pomalý výpočet pred uzamknutím databázy.
+        return transakcia(c -> {
+            operator(c, k);
+            int id = KlientDao.pridaj(c, novy, hash);
+            KlientDao.ulozProfil(c, id, novy);
+            return id;
+        });
+    }
+
+    public void upravKlienta(Klient k, int id, UdajeKlienta n) {
+        transakcia(c -> {
+            operator(c, k);
+            Klient zmena = overKlienta(id, n, vyzadujKlienta(c, id).rola());
+            KlientDao.uprav(c, zmena);
+            KlientDao.ulozProfil(c, id, zmena);
+            return null;
+        });
+    }
+
+    public void zmazKlienta(Klient k, int id, String potvrdenie) {
+        transakcia(c -> {
+            operator(c, k);
+            if (id == k.id()) throw new BankaException("Nemôžete zmazať vlastné prihlásenie.");
+            if (!vyzadujKlienta(c, id).email().equals(text(potvrdenie))) {
+                throw new BankaException("Na potvrdenie zadajte e-mail klienta.");
+            }
+            KlientDao.zmaz(c, id); // ON DELETE CASCADE odstráni aj profil a účty.
+            return null;
+        });
     }
 }

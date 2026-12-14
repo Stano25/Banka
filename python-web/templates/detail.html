@@ -1,9 +1,12 @@
 {% extends "base.html" %}
-{% from "prvky.html" import zoznam_uctov with context %}
+{% from "prvky.html" import ochrana, zoznam_uctov with context %}
 {% block title %}{{ k.meno }} {{ k.priezvisko }}{% endblock %}
 {% block content %}
   <a class="back" href="{{ url_for('klienti') }}">← Klienti banky</a>
-  <h1>{{ k.meno }} {{ k.priezvisko }}</h1>
+  <div class="heading">
+    <h1>{{ k.meno }} {{ k.priezvisko }}</h1>
+    <a class="button" href="{{ url_for('uprav_klienta', id=k.id) }}">Upraviť klienta</a>
+  </div>
   <dl class="profile">
     {% for nazov, hodnota in [('ID',k.id), ('Rola',roly[k.rola]), ('E-mail',k.email),
        ('Dátum narodenia', k.datum_narodenia.strftime('%d.%m.%Y') if k.datum_narodenia else '—'),
@@ -12,4 +15,15 @@
     {% endfor %}
   </dl>
   <h2>Účty klienta</h2>{{ zoznam_uctov(ucty) }}
+  {% if k.id != g.klient.id %}
+    <details class="form-page"><summary>Zmazať klienta</summary>
+      <form class="fields panel" method="post" action="{{ url_for('zmaz_klienta', id=k.id) }}">
+        {{ ochrana() }}
+        <label>Zmazaním klienta zrušíte všetky jeho účty. Na potvrdenie zopakujte jeho e-mail.
+          <input type="email" name="potvrdenie" required>
+        </label>
+        <button class="danger">Zmazať klienta</button>
+      </form>
+    </details>
+  {% endif %}
 {% endblock %}

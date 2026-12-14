@@ -6,12 +6,9 @@ import sk.mojabanka.service.*;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.nio.file.Files;
 
-/**
- * Konzolový test servisnej vrstvy. Spustite nad KOPIOU databázy:
- *   java -Dbanka.db=/tmp/kopia.db -cp ... sk.mojabanka.console.OverenieSluzby
- * Vypíše "OK"/"CHYBA" pre každú kontrolu a skončí s kódom 1, ak niečo zlyhalo.
- */
+/** Opakovateľný test nad novou dočasnou databázou. Nikdy neotvára pracovnú bank.db. */
 public class OverenieSluzby {
     static int chyby = 0;
 
@@ -27,32 +24,40 @@ public class OverenieSluzby {
 
     static BigDecimal d(String s) { return new BigDecimal(s); }
 
-    public static void main(String[] args) {
-        BankaService b = new BankaService(Databaza.najdi());
+    public static void main(String[] args) throws Exception {
+        Path subor = Files.createTempFile("banka-test-", ".db");
+        try {
+            spusti(new BankaService(new Databaza(subor)));
+        } finally {
+            Files.deleteIfExists(subor);
+        }
+        if (chyby != 0) throw new AssertionError("Počet chýb: " + chyby);
+        System.out.println("VŠETKO V PORIADKU");
+    }
+
+    private static void spusti(BankaService b) {
         Klient op = b.prihlas("OPERATOR@banka.sk", "admin123").orElse(null);
         over("prihlásenie operátora (hash z Pythonu, e-mail bez ohľadu na veľkosť písmen)", op != null && op.jeOperator());
         over("nesprávne heslo", b.prihlas("operator@banka.sk", "zle").isEmpty());
         Klient eva = b.prihlas("eva.mala@test.sk", "heslo2").orElseThrow();
         Klient jan = b.prihlas("jan.novak@test.sk", "heslo1").orElseThrow();
 
-        int id = b.pridajKlienta(op, new BankaService.NovyKlient("Test", "Java", "Test.Java@test.sk", "tajne",
-                Rola.MAJITEL, "2000-01-31", "Ulica 1", "+421 900 000 000"));
+        var udaje = new BankaService.UdajeKlienta("Test", "Java", "Test.Java@test.sk",
+                "2000-01-31", "Ulica 1", "+421 900 000 000");
+        int id = b.pridajKlienta(op, udaje, Rola.MAJITEL, "tajne");
         over("klient pridaný, ID " + id, id > 0);
-        over("prihlásenie nového klienta (e-mail uložený malými)", b.prihlas("test.java@test.sk", "tajne").isPresent());
-        ocakavajChybu("duplicitný e-mail", () -> b.pridajKlienta(op, new BankaService.NovyKlient("A", "B",
-                "test.java@test.sk", "x", Rola.MAJITEL, "", "", "")));
-        ocakavajChybu("budúci dátum narodenia", () -> b.pridajKlienta(op, new BankaService.NovyKlient("A", "B",
-                "iny@test.sk", "x", Rola.MAJITEL, "2999-01-01", "", "")));
-        ocakavajChybu("klient nie je operátor", () -> b.pridajKlienta(eva, new BankaService.NovyKlient("A", "B",
-                "iny@test.sk", "x", Rola.MAJITEL, "", "", "")));
+        ocakavajChybu("duplicitný e-mail", () -> b.pridajKlienta(op, udaje, Rola.MAJITEL, "x"));
+        ocakavajChybu("budúci dátum narodenia", () -> b.pridajKlienta(op, new BankaService.UdajeKlienta(
+                "A", "B", "iny@test.sk", "2999-01-01", "", ""), Rola.MAJITEL, "x"));
+        ocakavajChybu("klient nie je operátor", () -> b.pridajKlienta(eva, udaje, Rola.MAJITEL, "x"));
+        ocakavajChybu("majiteľ nesmie čítať profil klienta", () -> b.klient(eva, id));
+        ocakavajChybu("zákaz zmazania seba", () -> b.zmazKlienta(op, op.id(), op.email()));
 
         String cislo = b.dalsieCisloUctu();
         System.out.println("       navrhnuté číslo účtu: " + cislo);
         b.otvorUcet(op, new BankaService.NovyUcet(cislo, id, TypUctu.MINUS, "100", "1,5", "300", "10"));
-        ocakavajChybu("obsadené číslo účtu", () -> {
-            try { b.otvorUcet(op, new BankaService.NovyUcet(cislo, id, TypUctu.BEZNY, "0", "0", "0", "0")); }
-            catch (CisloObsadeneException e) { throw e; }
-        });
+        ocakavajChybu("obsadené číslo účtu", () -> b.otvorUcet(op,
+                new BankaService.NovyUcet(cislo, id, TypUctu.BEZNY, "0", "0", "0", "0")));
         Klient novy = b.prihlas("test.java@test.sk", "tajne").orElseThrow();
 
         Ucet u = b.ucet(novy, cislo);
@@ -85,11 +90,33 @@ public class OverenieSluzby {
         over("filter operátorov", b.klienti(op, Rola.OPERATOR, "id", true).stream().allMatch(Klient::jeOperator));
         over("majiteľ vidí iba svoje účty", b.ucty(eva).stream().allMatch(x -> x.idMajitela() == eva.id()));
 
+        var zmena = new BankaService.UdajeKlienta("Zmena", "Profil", "novy@test.sk", "", "Prešov", "");
+        ocakavajChybu("neoprávnená úprava klienta", () -> b.upravKlienta(eva, id, zmena));
+        b.upravKlienta(op, id, zmena);
+        over("zmena profilu zachovala heslo a rolu", b.prihlas("novy@test.sk", "tajne")
+                .filter(k -> k.rola() == Rola.MAJITEL && k.datumNarodenia() == null && "Prešov".equals(k.adresa()))
+                .isPresent());
+        ocakavajChybu("účet v mínuse nesmie byť bežný", () -> b.upravUcet(op, cislo,
+                new BankaService.NovyUcet(cislo, id, TypUctu.BEZNY, "0", "1", "", "")));
+        ocakavajChybu("zníženie limitu pod dlh", () -> b.upravUcet(op, cislo,
+                new BankaService.NovyUcet(cislo, id, TypUctu.MINUS, "0", "1", "200", "0")));
+        var zmenaUctu = new BankaService.NovyUcet(cislo, jan.id(), TypUctu.MINUS, "0", "2", "300", "9");
+        ocakavajChybu("majiteľ nesmie upraviť účet", () -> b.upravUcet(novy, cislo, zmenaUctu));
+        b.upravUcet(op, cislo, zmenaUctu);
+        over("zmena majiteľa nemení zostatok", b.ucet(jan, cislo).zostatok().compareTo(d("-330")) == 0);
+        ocakavajChybu("pôvodný majiteľ stratil prístup", () -> b.ucet(novy, cislo));
         ocakavajChybu("zrušenie so zlým potvrdením", () -> b.zrusUcet(op, cislo, "zle"));
         b.zrusUcet(op, cislo, cislo);
-        ocakavajChybu("zrušený účet už neexistuje", () -> b.ucet(op, cislo));
-
-        System.out.println(chyby == 0 ? "\nVŠETKO V PORIADKU" : "\nPOČET CHÝB: " + chyby);
-        System.exit(chyby == 0 ? 0 : 1);
+        ocakavajChybu("opakovanie zrušenia", () -> b.zrusUcet(op, cislo, cislo));
+        b.otvorUcet(op, new BankaService.NovyUcet(cislo, id, TypUctu.BEZNY, "1", "0,50", "", ""));
+        String token = Pokyny.novy();
+        b.urok(op, null, token);
+        over("hromadný úrok a zaokrúhlenie polovice centa", b.ucet(op, cislo).zostatok().compareTo(d("1.01")) == 0);
+        over("opakovaný hromadný úrok", !b.urok(op, null, token));
+        ocakavajChybu("chybné potvrdenie zmazania klienta", () -> b.zmazKlienta(op, id, "zle"));
+        b.zmazKlienta(op, id, zmena.email());
+        ocakavajChybu("zmazaný klient", () -> b.klient(op, id));
+        ocakavajChybu("zmazanie aj s účtom", () -> b.ucet(op, cislo));
+        ocakavajChybu("neplatné prihlásenie", () -> b.ucty(novy));
     }
 }

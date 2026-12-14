@@ -24,7 +24,11 @@ public interface Okno {
 
     void novyKlient();
 
+    void upravKlienta(int id);
+
     void novyUcet();
+
+    void upravUcet(String cislo);
 
     /** Oznam zobrazený hneď (napr. chyba vo formulári). */
     void oznam(String text, boolean chyba);

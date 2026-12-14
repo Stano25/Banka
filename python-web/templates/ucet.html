@@ -3,7 +3,12 @@
 {% block title %}Účet {{ u.cislo_uctu }}{% endblock %}
 {% block content %}
   <a class="back" href="{{ url_for('index') }}">← Prehľad účtov</a>
-  <h1>{{ typy[u.typ_uctu] }}</h1>
+  <div class="heading">
+    <h1>{{ typy[u.typ_uctu] }}</h1>
+    {% if g.klient.rola == 'operator' %}
+      <a class="button" href="{{ url_for('uprav_ucet', cislo_uctu=u.cislo_uctu) }}">Upraviť účet</a>
+    {% endif %}
+  </div>
   <div class="panels">
     <section class="panel balance"><h2>Zostatok</h2><strong>{{ u.zostatok|suma }} €</strong>
       <dl>
@@ -24,7 +29,7 @@
             <input type="hidden" name="ucet" value="{{ u.cislo_uctu }}"><button class="secondary">Pripísať úrok</button>
           </form>
         </details>
-        <details><summary>Zrušenie účtu</summary>
+        <details><summary>Zrušiť účet</summary>
           <form class="fields" method="post" action="{{ url_for('zrusenie', cislo_uctu=u.cislo_uctu) }}">
             {{ ochrana() }}<label>Na potvrdenie zopakujte číslo účtu<input name="potvrdenie" required></label>
             <button class="danger">Zrušiť účet</button>

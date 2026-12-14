@@ -1,6 +1,5 @@
 package sk.mojabanka.ui;
 
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
@@ -80,8 +79,7 @@ final class Ui {
     }
 
     static TextField textPole(String hodnota) {
-        TextField t = new TextField(hodnota);
-        return t;
+        return new TextField(hodnota == null ? "" : hodnota);
     }
 
     static HBox riadokUdaja(String nazov, String hodnota) {
@@ -125,18 +123,20 @@ final class Ui {
 
     /** Pomalú operáciu (PBKDF2 hashovanie) spustí mimo vlákna UI; tlačidlo je počas nej vypnuté. */
     static <T> void naPozadi(Button tlacidlo, Supplier<T> praca, Consumer<T> ked, Consumer<RuntimeException> chyba) {
-        tlacidlo.setDisable(true);
+        // Počas hashovania sa nedá znovu odoslať formulár ani prepnúť identitu.
+        if (tlacidlo.isDisabled()) return;
+        Node root = tlacidlo.getScene().getRoot();
+        root.setDisable(true);
         Thread t = new Thread(() -> {
             try {
                 T vysledok = praca.get();
-                javafx.application.Platform.runLater(() -> { tlacidlo.setDisable(false); ked.accept(vysledok); });
+                javafx.application.Platform.runLater(() -> { root.setDisable(false); ked.accept(vysledok); });
             } catch (RuntimeException e) {
-                javafx.application.Platform.runLater(() -> { tlacidlo.setDisable(false); chyba.accept(e); });
+                javafx.application.Platform.runLater(() -> { root.setDisable(false); chyba.accept(e); });
             }
         }, "banka-praca");
         t.setDaemon(true);
         t.start();
     }
 
-    static Insets okraj(double v) { return new Insets(v); }
 }

@@ -15,15 +15,29 @@ class Klient:
 
     @classmethod
     def z_riadku(cls, r):
-        datum = date.fromisoformat(r["datum_narodenia"]) if r["datum_narodenia"] else None
-        return cls(r["id"], r["meno"], r["priezvisko"], r["email"],
-                   r["pristupove_prava"], datum, r["adresa"], r["telefon"])
+        datum = (
+            date.fromisoformat(r["datum_narodenia"]) if r["datum_narodenia"] else None
+        )
+        return cls(
+            r["id"],
+            r["meno"],
+            r["priezvisko"],
+            r["email"],
+            r["pristupove_prava"],
+            datum,
+            r["adresa"],
+            r["telefon"],
+        )
 
     def vek(self):
         datum = self.datum_narodenia
         if datum:
             dnes = date.today()
-            return dnes.year - datum.year - ((dnes.month, dnes.day) < (datum.month, datum.day))
+            return (
+                dnes.year
+                - datum.year
+                - ((dnes.month, dnes.day) < (datum.month, datum.day))
+            )
 
 
 KLIENTI_SQL = """

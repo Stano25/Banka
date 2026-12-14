@@ -8,6 +8,7 @@ import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 import sk.mojabanka.model.Klient;
 import sk.mojabanka.model.TypUctu;
+import sk.mojabanka.model.Ucet;
 import sk.mojabanka.service.BankaService;
 import sk.mojabanka.service.CisloObsadeneException;
 
@@ -15,10 +16,18 @@ import sk.mojabanka.service.CisloObsadeneException;
 final class NovyUcetView {
     private NovyUcetView() { }
 
-    static Node vytvor(Okno okno) {
-        TextField cislo = Ui.textPole(okno.banka().dalsieCisloUctu());
+    static Node vytvor(Okno okno, Ucet povodny) {
+        boolean novy = povodny == null;
+        TextField cislo = Ui.textPole(novy ? okno.banka().dalsieCisloUctu() : povodny.cisloUctu());
+        cislo.setEditable(novy);
         ComboBox<Klient> majitel = new ComboBox<>();
         majitel.getItems().addAll(okno.banka().majitelia(okno.klient()));
+        if (!novy) {
+            // Staršie účty môžu mať za vlastníka aj operátora.
+            Klient vlastnik = okno.banka().klient(okno.klient(), povodny.idMajitela());
+            if (vlastnik.jeOperator()) majitel.getItems().add(vlastnik);
+            majitel.setValue(vlastnik);
+        }
         majitel.setPromptText("Vyberte klienta");
         majitel.setConverter(new StringConverter<>() {
             @Override public String toString(Klient k) { return k == null ? "" : k.celeMeno() + " (" + k.email() + ")"; }
@@ -26,26 +35,25 @@ final class NovyUcetView {
         });
         ComboBox<TypUctu> typ = new ComboBox<>();
         typ.getItems().addAll(TypUctu.values());
-        typ.setValue(TypUctu.BEZNY);
-        TextField zostatok = Ui.textPole("0"), urok = Ui.textPole("0");
-        TextField limit = Ui.textPole("0"), urokMinus = Ui.textPole("0");
-        limit.setDisable(true);
-        urokMinus.setDisable(true);
-        typ.valueProperty().addListener((o, a, b) -> {
-            boolean minus = b == TypUctu.MINUS;
-            limit.setDisable(!minus);
-            urokMinus.setDisable(!minus);
-        });
-        Button otvor = Ui.tlacidlo("Otvoriť účet", "button-primary");
+        typ.setValue(novy ? TypUctu.BEZNY : povodny.typ());
+        TextField zostatok = Ui.textPole("0");
+        TextField urok = Ui.textPole(novy ? "0" : povodny.urok().toPlainString());
+        TextField limit = Ui.textPole(novy ? "0" : povodny.limitPrecerpania().toPlainString());
+        TextField urokMinus = Ui.textPole(novy ? "0" : povodny.urokVMinuse().toPlainString());
+        limit.disableProperty().bind(typ.valueProperty().isNotEqualTo(TypUctu.MINUS));
+        urokMinus.disableProperty().bind(limit.disableProperty());
+        Button otvor = Ui.tlacidlo(novy ? "Otvoriť účet" : "Uložiť zmeny", "button-primary");
 
         otvor.setOnAction(e -> {
             Klient m = majitel.getValue();
             if (m == null) { okno.oznam("Vyberte majiteľa účtu.", true); return; }
             try {
-                String ucet = okno.banka().otvorUcet(okno.klient(), new BankaService.NovyUcet(cislo.getText(), m.id(),
-                        typ.getValue(), zostatok.getText(), urok.getText(), limit.getText(), urokMinus.getText()));
-                okno.oznamPotom("Účet bol otvorený.", false);
-                okno.detailUctu(ucet);
+                var udaje = new BankaService.NovyUcet(cislo.getText(), m.id(), typ.getValue(),
+                        zostatok.getText(), urok.getText(), limit.getText(), urokMinus.getText());
+                if (novy) okno.banka().otvorUcet(okno.klient(), udaje);
+                else okno.banka().upravUcet(okno.klient(), povodny.cisloUctu(), udaje);
+                okno.oznamPotom(novy ? "Účet bol otvorený." : "Zmeny účtu boli uložené.", false);
+                okno.detailUctu(cislo.getText().strip());
             } catch (CisloObsadeneException ex) {
                 cislo.setText(okno.banka().dalsieCisloUctu());
                 okno.oznam(ex.getMessage(), true);
@@ -56,9 +64,12 @@ final class NovyUcetView {
 
         VBox fieldset = Ui.panel(Ui.podnadpis("Pre účet s prečerpaním"),
                 Ui.pole("Limit prečerpania (€)", limit), Ui.pole("Úrok v mínuse (%)", urokMinus));
-        VBox form = Ui.panel(Ui.pole("Číslo účtu", cislo), Ui.pole("Majiteľ", majitel), Ui.pole("Typ účtu", typ),
-                Ui.pole("Počiatočný zostatok (€)", zostatok), Ui.pole("Úrok (%)", urok), fieldset, otvor);
+        VBox form = Ui.panel(Ui.pole("Číslo účtu", cislo), Ui.pole("Majiteľ", majitel), Ui.pole("Typ účtu", typ));
+        if (novy) form.getChildren().add(Ui.pole("Počiatočný zostatok (€)", zostatok));
+        form.getChildren().addAll(Ui.pole("Úrok (%)", urok), fieldset, otvor);
         form.setMaxWidth(520);
-        return new VBox(16, Ui.spat("Prehľad účtov", okno::domov), Ui.nadpis("Otvorenie účtu"), form);
+        Button spat = novy ? Ui.spat("Prehľad účtov", okno::domov)
+                : Ui.spat("Detail účtu", () -> okno.detailUctu(povodny.cisloUctu()));
+        return new VBox(16, spat, Ui.nadpis(novy ? "Otvorenie účtu" : "Úprava účtu"), form);
     }
 }

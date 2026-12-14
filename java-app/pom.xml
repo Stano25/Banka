@@ -28,6 +28,19 @@
     </dependencies>
 
     <build>
+        <!-- Jedna schéma aj pri spustení Javy bez Flasku. -->
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>../sql-database</directory>
+                <includes>
+                    <include>databaza.sql</include>
+                    <include>demo.sql</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -41,6 +54,22 @@
                 <configuration>
                     <mainClass>sk.mojabanka.ui.Launcher</mainClass>
                 </configuration>
+            </plugin>
+            <!-- Test beží bez grafického prostredia nad vlastnou dočasnou SQLite databázou. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.5.0</version>
+                <executions>
+                    <execution>
+                        <id>overenie-sluzby</id>
+                        <phase>test</phase>
+                        <goals><goal>java</goal></goals>
+                        <configuration>
+                            <mainClass>sk.mojabanka.console.OverenieSluzby</mainClass>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

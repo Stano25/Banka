@@ -403,3 +403,11 @@ dd {
     width: 100%;
   }
 }
+
+.search {
+  margin-bottom: 1rem;
+}
+
+.search label {
+  flex: 0 1 20rem;
+}

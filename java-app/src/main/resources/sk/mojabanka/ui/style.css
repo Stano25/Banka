@@ -1,6 +1,6 @@
 /* Vzhľad zladený s webom (python-web/static/style.css) */
 .root {
-    -fx-font-family: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    -fx-font-family: "System";
     -fx-font-size: 14px;
     -fx-base: #eff4ed;
     -fx-background: #f7f8f4;
@@ -19,7 +19,7 @@
 .nav-link:hover { -fx-underline: true; }
 .user-label { -fx-text-fill: #52635c; }
 
-.h1 { -fx-font-family: "Instrument Serif", Georgia, serif; -fx-font-size: 40px; -fx-text-fill: #172f2b; }
+.h1 { -fx-font-family: "Serif"; -fx-font-size: 40px; -fx-text-fill: #172f2b; }
 .h2 { -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #172f2b; }
 .muted { -fx-text-fill: #52635c; }
 .small-count { -fx-font-size: 16px; -fx-text-fill: #52635c; }
@@ -49,9 +49,6 @@
 
 .notice { -fx-padding: 10 14; -fx-background-radius: 6; -fx-background-color: #eff4ed; -fx-border-color: #175947; -fx-border-radius: 6; -fx-text-fill: #104537; }
 .notice-chyba { -fx-background-color: #f7e9e8; -fx-border-color: #863d38; -fx-text-fill: #6b2d29; }
-
-.tab-btn { -fx-background-color: transparent; -fx-text-fill: #175947; -fx-border-color: transparent transparent #d3ddd5 transparent; -fx-background-radius: 0; -fx-border-radius: 0; }
-.tab-btn.active { -fx-border-color: transparent transparent #175947 transparent; -fx-border-width: 0 0 3 0; }
 
 .table-view { -fx-background-color: white; -fx-border-color: #d3ddd5; -fx-border-radius: 8; -fx-background-radius: 8; }
 .table-view .column-header-background { -fx-background-color: #eff4ed; }
