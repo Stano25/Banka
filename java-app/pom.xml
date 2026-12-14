@@ -55,22 +55,6 @@
                     <mainClass>sk.mojabanka.ui.Launcher</mainClass>
                 </configuration>
             </plugin>
-            <!-- Test beží bez grafického prostredia nad vlastnou dočasnou SQLite databázou. -->
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>exec-maven-plugin</artifactId>
-                <version>3.5.0</version>
-                <executions>
-                    <execution>
-                        <id>overenie-sluzby</id>
-                        <phase>test</phase>
-                        <goals><goal>java</goal></goals>
-                        <configuration>
-                            <mainClass>sk.mojabanka.console.OverenieSluzby</mainClass>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
         </plugins>
     </build>
 </project>

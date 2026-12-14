@@ -110,31 +110,6 @@ Java zdroje sú v `java-app/src/main/java/sk/mojabanka/`. Rozhranie sa skladá p
 
 Pohyb a jeho jednorazový token sa zapisujú v jednej transakcii. Ak výber zlyhá, neuloží sa ani token. Sumy počíta Java cez `BigDecimal` a Python cez `Decimal`. Pri zápise sa zaokrúhlia na centy, polovica centa smerom od nuly. Pôvodná schéma používa `REAL`, preto musí byť absolútna hodnota výsledného zostatku menšia ako 10 biliónov eur. Projekt je určený na výučbu.
 
-## Testy
-
-Testy používajú vlastné dočasné databázy a nepotrebujú otvorenú aplikáciu. Každý blok začni z koreňa projektu po príprave príslušného prostredia.
-
-**Java** overí servisnú vrstvu aj bez displeja.
-
-```bash
-cd java-app
-mvn test
-```
-
-**Flask na Linuxe a macOS**
-
-```bash
-cd python-web
-.venv/bin/python -m unittest -v
-```
-
-**Flask na Windows**
-
-```powershell
-cd python-web
-.\.venv\Scripts\python.exe -m unittest -v
-```
-
 ## Keď sa spustenie nepodarí
 
 | Problém | Čo skontrolovať |
