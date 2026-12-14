@@ -1,0 +1,49 @@
+package sk.mojabanka.ui;
+
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.TitledPane;
+import javafx.scene.layout.VBox;
+import sk.mojabanka.model.Klient;
+import sk.mojabanka.model.Ucet;
+import sk.mojabanka.service.Pokyny;
+
+import java.util.List;
+
+/** Prehľad účtov: operátor vidí všetky, majiteľ iba svoje. */
+final class UctyView {
+    private UctyView() { }
+
+    static Node vytvor(Okno okno) {
+        Klient k = okno.klient();
+        List<Ucet> ucty = okno.banka().ucty(k);
+        VBox v = new VBox(16);
+
+        if (k.jeOperator()) {
+            Button otvor = Ui.tlacidlo("Otvoriť účet", "button-primary");
+            otvor.setOnAction(e -> okno.novyUcet());
+            v.getChildren().add(Ui.hlavicka("Bankové účty", otvor));
+        } else {
+            v.getChildren().add(Ui.hlavicka("Moje účty"));
+        }
+        v.getChildren().add(TabulkaUctov.vytvor(okno, ucty));
+
+        if (k.jeOperator() && !ucty.isEmpty()) {
+            String[] pokyn = { Pokyny.novy() };
+            Button urok = Ui.tlacidlo("Pripísať úrok všetkým účtom", "button-secondary");
+            urok.setOnAction(e -> {
+                if (!Ui.potvrd("Naozaj pripísať úrok všetkým účtom v banke?")) return;
+                Ui.bezpecne(okno, () -> {
+                    boolean ok = okno.banka().urok(k, null, pokyn[0]);
+                    pokyn[0] = Pokyny.novy();
+                    okno.oznamPotom(ok ? "Úrok bol pripísaný." : "Tento pokyn už bol spracovaný.", false);
+                    okno.domov();
+                });
+            });
+            TitledPane tp = new TitledPane("Hromadné úročenie", new VBox(urok));
+            tp.setExpanded(false);
+            v.getChildren().add(tp);
+        }
+        return v;
+    }
+}

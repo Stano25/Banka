@@ -1,25 +1,27 @@
 package sk.mojabanka.model;
 
+/** Rola klienta v stĺpci klienti.pristupove_prava (rovnaké kódy ako vo webe). */
 public enum Rola {
-    MAJITEL("majitel"),
-    OPERATOR("operator");
+    MAJITEL("majitel", "Majiteľ"),
+    OPERATOR("operator", "Operátor");
 
-    private final String nazov;
+    private final String kod;
+    private final String popis;
 
-    Rola(String nazov) {
-        this.nazov = nazov;
+    Rola(String kod, String popis) {
+        this.kod = kod;
+        this.popis = popis;
     }
 
-    public String getNazov() {
-        return nazov;
-    }
+    public String kod() { return kod; }
 
-    public static Rola fromString(String text) {
-        for (Rola r : Rola.values()) {
-            if (r.nazov.equalsIgnoreCase(text.trim())) {
-                return r;
-            }
+    public static Rola zKodu(String kod) {
+        for (Rola r : values()) {
+            if (r.kod.equalsIgnoreCase(kod.trim())) return r;
         }
-        throw new IllegalArgumentException("Neplatna rola: " + text);
+        throw new IllegalArgumentException("Neplatná rola: " + kod);
     }
+
+    @Override
+    public String toString() { return popis; }
 }
