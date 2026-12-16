@@ -12,7 +12,6 @@ import sk.mojabanka.model.TypUctu;
 import sk.mojabanka.model.Ucet;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -179,47 +178,26 @@ public final class BankaService {
         return citaj(c -> pristupnyUcet(c, k, cislo));
     }
 
-    private static void overSumu(BigDecimal suma) {
-        if (suma == null || suma.signum() <= 0) throw new BankaException("Suma musí byť väčšia ako nula.");
-        if (suma.scale() > 2 || suma.precision() - suma.scale() > 10) {
-            throw new BankaException("Skontrolujte veľkosť sumy a počet desatinných miest.");
-        }
-    }
-
-    private static void ulozZostatok(Connection c, Ucet u, BigDecimal suma) throws SQLException {
-        // Rovnaké zaokrúhľovanie ako v peniaze.py. SQLite REAL má obmedzenú presnosť.
-        BigDecimal centy = suma.setScale(2, RoundingMode.HALF_UP);
-        if (centy.abs().compareTo(BigDecimal.TEN.pow(13)) >= 0) {
-            throw new BankaException("Výsledný zostatok je mimo podporovaného rozsahu.");
-        }
-        UcetDao.zostatok(c, u.cisloUctu(), centy);
-    }
-
     /** Verejný vklad nevracia informácie o majiteľovi ani zostatku. */
     public boolean vklad(String cislo, BigDecimal suma, String pokyn) {
         if (cislo == null || cislo.isBlank()) throw new BankaException("Zadajte číslo účtu.");
-        overSumu(suma);
         return transakcia(c -> {
             if (!novyPokyn(c, pokyn)) return false;
             Ucet u = UcetDao.najdi(c, cislo.strip())
                     .orElseThrow(() -> new BankaException("Účet s týmto číslom neexistuje."));
-            ulozZostatok(c, u, u.zostatok().add(suma));
+            u.vklad(suma);
+            UcetDao.zapisPohyb(c, u, "vklad");
             return true;
         });
     }
 
     public boolean vyber(Klient k, String cislo, BigDecimal suma, String pokyn) {
         if (k == null || k.jeOperator()) throw new BankaException("Výber môže vykonať iba majiteľ účtu.");
-        overSumu(suma);
         return transakcia(c -> {
             if (!novyPokyn(c, pokyn)) return false;
             Ucet u = pristupnyUcet(c, k, cislo);
-            BigDecimal zostatok = u.zostatok().subtract(suma);
-            BigDecimal minimum = u.jeMinus() ? u.limitPrecerpania().negate() : BigDecimal.ZERO;
-            if (zostatok.compareTo(minimum) < 0) {
-                throw new BankaException("Na účte nie je dostatok disponibilných prostriedkov.");
-            }
-            ulozZostatok(c, u, zostatok);
+            u.vyber(k, suma);
+            UcetDao.zapisPohyb(c, u, "výber");
             return true;
         });
     }
@@ -231,8 +209,8 @@ public final class BankaService {
             if (!novyPokyn(c, pokyn)) return false;
             List<Ucet> ucty = cislo == null ? UcetDao.zoznam(c, null) : List.of(pristupnyUcet(c, k, cislo));
             for (Ucet u : ucty) {
-                BigDecimal sadzba = u.zostatok().signum() < 0 ? u.urokVMinuse() : u.urok();
-                ulozZostatok(c, u, u.zostatok().multiply(BigDecimal.ONE.add(sadzba.movePointLeft(2))));
+                u.zapocitajUrok();
+                UcetDao.zapisPohyb(c, u, "úrok");
             }
             return true;
         });
@@ -300,7 +278,7 @@ public final class BankaService {
                 && (!minus || povodny == null || limit.compareTo(povodny.limitPrecerpania()) < 0)) {
             throw new BankaException("Zostatok je pod povoleným limitom.");
         }
-        Ucet u = new Ucet(cislo, vlastnik.id(), n.typ(), suma, urok, limit, urokMinus, vlastnik.celeMeno());
+        Ucet u = Ucet.vytvor(cislo, vlastnik.id(), n.typ(), suma, urok, limit, urokMinus, vlastnik.celeMeno());
         UcetDao.uloz(c, u, povodny == null);
     }
 
@@ -358,10 +336,10 @@ public final class BankaService {
         if (k == null || !k.jeOperator()) throw new BankaException("Klienta môže pridať len operátor.");
         if (rola == null || heslo == null || heslo.isEmpty()) throw new BankaException("Vyplňte heslo a rolu.");
         Klient novy = overKlienta(0, n, rola);
-        String hash = Hesla.zahesluj(heslo);  // Pomalý výpočet pred uzamknutím databázy.
+        novy.setHeslo(heslo);  // Pomalý výpočet pred uzamknutím databázy.
         return transakcia(c -> {
             operator(c, k);
-            int id = KlientDao.pridaj(c, novy, hash);
+            int id = KlientDao.pridaj(c, novy);
             KlientDao.ulozProfil(c, id, novy);
             return id;
         });

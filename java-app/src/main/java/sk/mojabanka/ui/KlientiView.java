@@ -1,5 +1,6 @@
 package sk.mojabanka.ui;
 
+import javafx.beans.binding.Bindings;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
@@ -33,7 +34,6 @@ final class KlientiView {
         Stav stav = new Stav();
         TableView<Klient> t = new TableView<>();
         Label pocet = new Label();
-        pocet.getStyleClass().add("small-count");
 
         t.getColumns().addAll(List.of(
                 stlpec("id", "ID", k -> String.valueOf(k.id())),
@@ -45,8 +45,8 @@ final class KlientiView {
                 stlpec(null, "Dátum narodenia", k -> Ui.datum(k.datumNarodenia())),
                 stlpec(null, "Adresa", k -> Ui.text(k.adresa())),
                 stlpec(null, "Telefón", k -> Ui.text(k.telefon()))));
-        // Pevné šírky (súčet ~ šírka stránky); pri užšom okne sa objaví vodorovný posuvník.
-        double[] sirky = { 40, 80, 95, 200, 80, 50, 105, 160, 130 };
+        // Pri užšom okne sa tabuľka posúva vodorovne.
+        double[] sirky = { 40, 85, 105, 180, 90, 50, 155, 145, 138 };
         for (int i = 0; i < sirky.length; i++) t.getColumns().get(i).setPrefWidth(sirky[i]);
         t.setPlaceholder(new Label("Žiadni klienti."));
         t.setSortPolicy(tabulka -> true);           // radí databáza, nie tabuľka
@@ -55,7 +55,7 @@ final class KlientiView {
         var data = FXCollections.<Klient>observableArrayList();
         var vysledky = new FilteredList<>(data);
         t.setItems(vysledky);
-        TextField hladat = Ui.textPole("");
+        TextField hladat = new TextField();
         hladat.setPromptText("Meno, e-mail alebo telefón");
         hladat.setPrefColumnCount(18);
         hladat.textProperty().addListener((o, pred, teraz) -> {
@@ -63,7 +63,7 @@ final class KlientiView {
             vysledky.setPredicate(k -> (k.celeMeno() + " " + k.email() + " " + Ui.text(k.telefon()))
                     .toLowerCase(Locale.ROOT).contains(hladane));
         });
-        pocet.textProperty().bind(javafx.beans.binding.Bindings.size(vysledky).asString());
+        pocet.textProperty().bind(Bindings.size(vysledky).asString("Počet klientov: %d"));
         vysledky.addListener((ListChangeListener<Klient>) zmena -> TabulkaUctov.nastavVysku(t));
         TabulkaUctov.nastavVysku(t);
         t.setRowFactory(tabulka -> {
@@ -104,16 +104,16 @@ final class KlientiView {
             stav.rola = rola.getValue().rola();
             Ui.bezpecne(okno, nacitaj);
         });
-        Button obnov = Ui.tlacidlo("Obnoviť", "button-secondary");
+        Button obnov = new Button("Obnoviť");
         obnov.setOnAction(e -> Ui.bezpecne(okno, nacitaj));
         HBox filter = new HBox(12, rola, hladat, obnov);
         filter.setAlignment(Pos.CENTER_LEFT);
-        Button novy = Ui.tlacidlo("Pridať klienta", "button-primary");
+        Button novy = new Button("Pridať klienta");
         novy.setOnAction(e -> okno.novyKlient());
         HBox hlavicka = Ui.hlavicka("Klienti banky", pocet, novy);
 
         Ui.bezpecne(okno, nacitaj);
-        return new VBox(16, hlavicka, filter, t);
+        return new VBox(10, hlavicka, filter, t);
     }
 
     private static TableColumn<Klient, String> stlpec(String kluc, String nazov,
@@ -125,7 +125,7 @@ final class KlientiView {
         return c;
     }
 
-    /** Stĺpec Meno s odkazom na detail klienta. */
+    /** Stĺpec Meno s tlačidlom na otvorenie detailu klienta. */
     private static TableColumn<Klient, String> odkaz(Okno okno) {
         TableColumn<Klient, String> c = stlpec("meno", "Meno", Klient::meno);
         c.setCellFactory(col -> new TableCell<>() {
@@ -135,7 +135,7 @@ final class KlientiView {
                     setGraphic(null);
                     return;
                 }
-                Hyperlink h = new Hyperlink(item);
+                Button h = new Button(item);
                 h.setOnAction(e -> okno.detailKlienta(getTableRow().getItem().id()));
                 setGraphic(h);
                 setAlignment(Pos.CENTER_LEFT);

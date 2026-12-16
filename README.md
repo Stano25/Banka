@@ -104,7 +104,7 @@ Súbor `bank.db` je v tomto repozitári už sledovaný Gitom. Pravidlá v `.giti
 | Spojenie a schéma | `db/Databaza.java` | `db.py` |
 | Načítanie a zápis | `db/KlientDao.java`, `db/UcetDao.java` cez JDBC | `uzivatel.py`, parametrizované dotazy v `app.py` |
 | Modely a pravidlá | `model/`, `service/BankaService.java` | `uzivatel.py`, `app.py`, `peniaze.py` |
-| Navigácia a zobrazenie | `ui/MojaBankaApp.java`, triedy `*View`, JavaFX CSS | trasy vo Flasku, Jinja v `templates/`, `static/style.css` |
+| Navigácia a zobrazenie | `ui/MojaBankaApp.java`, triedy `*View`, štandardné ovládacie prvky JavaFX | trasy vo Flasku, Jinja v `templates/`, `static/style.css` |
 
 Java zdroje sú v `java-app/src/main/java/sk/mojabanka/`. Rozhranie sa skladá priamo v Jave. Príklady z prezentácií používajú FXML, tu rovnakú úlohu plnia triedy obrazoviek. SQL dotazy používajú parametre a zoradenie povoľuje iba známe stĺpce. Model klienta neobsahuje heslo. Oba programy overujú rovnaký formát PBKDF2-SHA256.
 

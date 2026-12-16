@@ -4,6 +4,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 import sk.mojabanka.model.Klient;
@@ -42,7 +43,7 @@ final class NovyUcetView {
         TextField urokMinus = Ui.textPole(novy ? "0" : povodny.urokVMinuse().toPlainString());
         limit.disableProperty().bind(typ.valueProperty().isNotEqualTo(TypUctu.MINUS));
         urokMinus.disableProperty().bind(limit.disableProperty());
-        Button otvor = Ui.tlacidlo(novy ? "Otvoriť účet" : "Uložiť zmeny", "button-primary");
+        Button otvor = new Button(novy ? "Otvoriť účet" : "Uložiť zmeny");
 
         otvor.setOnAction(e -> {
             Klient m = majitel.getValue();
@@ -62,14 +63,19 @@ final class NovyUcetView {
             }
         });
 
-        VBox fieldset = Ui.panel(Ui.podnadpis("Pre účet s prečerpaním"),
-                Ui.pole("Limit prečerpania (€)", limit), Ui.pole("Úrok v mínuse (%)", urokMinus));
-        VBox form = Ui.panel(Ui.pole("Číslo účtu", cislo), Ui.pole("Majiteľ", majitel), Ui.pole("Typ účtu", typ));
-        if (novy) form.getChildren().add(Ui.pole("Počiatočný zostatok (€)", zostatok));
-        form.getChildren().addAll(Ui.pole("Úrok (%)", urok), fieldset, otvor);
-        form.setMaxWidth(520);
-        Button spat = novy ? Ui.spat("Prehľad účtov", okno::domov)
-                : Ui.spat("Detail účtu", () -> okno.detailUctu(povodny.cisloUctu()));
-        return new VBox(16, spat, Ui.nadpis(novy ? "Otvorenie účtu" : "Úprava účtu"), form);
+        GridPane form = Ui.formular();
+        Ui.pole(form, "Číslo účtu", cislo);
+        Ui.pole(form, "Majiteľ", majitel);
+        Ui.pole(form, "Typ účtu", typ);
+        if (novy) Ui.pole(form, "Počiatočný zostatok (€)", zostatok);
+        Ui.pole(form, "Úrok (%)", urok);
+        Ui.pole(form, "Limit prečerpania (€)", limit);
+        Ui.pole(form, "Úrok v mínuse (%)", urokMinus);
+        form.add(otvor, 1, form.getRowCount());
+        Button spat = novy ? Ui.spat("prehľad účtov", okno::domov)
+                : Ui.spat("detail účtu", () -> okno.detailUctu(povodny.cisloUctu()));
+        var panel = Ui.skupina(novy ? "Otvorenie účtu" : "Úprava účtu", form);
+        panel.setMaxWidth(520);
+        return new VBox(10, spat, panel);
     }
 }

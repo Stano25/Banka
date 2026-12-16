@@ -2,14 +2,16 @@ package sk.mojabanka.ui;
 
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Separator;
+import javafx.scene.control.ToolBar;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
 import sk.mojabanka.db.Databaza;
@@ -26,7 +28,7 @@ import java.util.function.Supplier;
 public class MojaBankaApp extends Application implements Okno {
     private BankaService banka;
     private Klient klient;
-    private final HBox hlavicka = new HBox(16);
+    private final ToolBar hlavicka = new ToolBar();
     private final VBox oznamBox = new VBox();
     private final VBox obsah = new VBox();
     private ScrollPane scroll;
@@ -44,24 +46,19 @@ public class MojaBankaApp extends Application implements Okno {
             return;
         }
 
-        VBox stranka = new VBox(16, oznamBox, obsah);
-        stranka.setMaxWidth(1040);
-        stranka.setPadding(new Insets(28, 24, 40, 24));
-        HBox stred = new HBox(stranka);
-        stred.setAlignment(Pos.TOP_CENTER);
-        HBox.setHgrow(stranka, Priority.ALWAYS);
-        scroll = new ScrollPane(stred);
+        VBox stranka = new VBox(10, oznamBox, obsah);
+        stranka.setPadding(new Insets(12));
+        oznamBox.managedProperty().bind(oznamBox.visibleProperty());
+        oznamBox.visibleProperty().bind(Bindings.isNotEmpty(oznamBox.getChildren()));
+        scroll = new ScrollPane(stranka);
         scroll.setFitToWidth(true);
-
+        scroll.setFitToHeight(true);
         BorderPane root = new BorderPane(scroll);
         root.setTop(hlavicka);
-        root.getStyleClass().add("page");
-
-        Scene scene = new Scene(root, 1120, 760);
-        scene.getStylesheets().add(getClass().getResource("style.css").toExternalForm());
+        Scene scene = new Scene(root, 1000, 560);
         stage.setTitle("Moja banka");
-        stage.setMinWidth(860);
-        stage.setMinHeight(560);
+        stage.setMinWidth(760);
+        stage.setMinHeight(420);
         stage.setScene(scene);
         zostavHlavicku();
         domov();
@@ -69,36 +66,21 @@ public class MojaBankaApp extends Application implements Okno {
     }
 
     private void zostavHlavicku() {
-        hlavicka.getChildren().clear();
-        hlavicka.getStyleClass().setAll("site-header");
-        hlavicka.setAlignment(Pos.CENTER_LEFT);
+        hlavicka.getItems().clear();
+        hlavicka.setVisible(klient != null);
+        hlavicka.setManaged(klient != null);
+        if (klient == null) return;
 
-        Label znacka = new Label("m.");
-        znacka.getStyleClass().add("brand-mark");
-        Label nazov = new Label("Moja banka");
-        nazov.getStyleClass().add("brand");
-        HBox brand = new HBox(8, znacka, nazov);
-        brand.setAlignment(Pos.CENTER_LEFT);
-        brand.setOnMouseClicked(e -> domov());
-        hlavicka.getChildren().add(brand);
-
-        if (klient != null) {
-            hlavicka.getChildren().add(navigacia("Účty", this::domov));
-            if (klient.jeOperator()) hlavicka.getChildren().add(navigacia("Klienti", this::klienti));
-            Region medzera = new Region();
-            HBox.setHgrow(medzera, Priority.ALWAYS);
-            Label meno = new Label(klient.celeMeno());
-            meno.getStyleClass().add("user-label");
-            Button odhlasit = new Button("Odhlásiť sa");
-            odhlasit.getStyleClass().add("nav-link");
-            odhlasit.setOnAction(e -> odhlas());
-            hlavicka.getChildren().addAll(medzera, meno, odhlasit);
-        }
+        hlavicka.getItems().add(navigacia("Účty", this::domov));
+        if (klient.jeOperator()) hlavicka.getItems().add(navigacia("Klienti", this::klienti));
+        Region medzera = new Region();
+        HBox.setHgrow(medzera, Priority.ALWAYS);
+        hlavicka.getItems().addAll(medzera, new Label(klient.celeMeno()), new Separator(),
+                navigacia("Odhlásiť sa", this::odhlas));
     }
 
     private Button navigacia(String text, Runnable akcia) {
         Button b = new Button(text);
-        b.getStyleClass().add("nav-link");
         b.setOnAction(e -> akcia.run());
         return b;
     }
@@ -108,10 +90,9 @@ public class MojaBankaApp extends Application implements Okno {
         try {
             if (klient != null) {
                 Klient aktualny = banka.prihlasenyKlient(klient);
-                if (!klient.equals(aktualny)) {
-                    klient = aktualny;
-                    zostavHlavicku();
-                }
+                boolean zmenaMena = !klient.celeMeno().equals(aktualny.celeMeno());
+                klient = aktualny;
+                if (zmenaMena) zostavHlavicku();
             }
             Node n = stranka.get();
             if (!ponechatOznam) oznamBox.getChildren().clear();
@@ -178,10 +159,9 @@ public class MojaBankaApp extends Application implements Okno {
     public void oznam(String text, boolean chyba) {
         ponechatOznam = false;
         scroll.setVvalue(0);
-        Label l = new Label(text);
+        Label l = new Label(chyba ? "Chyba: " + text : text);
         l.setWrapText(true);
         l.setMaxWidth(Double.MAX_VALUE);
-        l.getStyleClass().addAll("notice", chyba ? "notice-chyba" : "notice-ok");
         oznamBox.getChildren().setAll(l);
     }
 

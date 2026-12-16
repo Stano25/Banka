@@ -17,12 +17,12 @@ final class UctyView {
     static Node vytvor(Okno okno) {
         Klient k = okno.klient();
         List<Ucet> ucty = okno.banka().ucty(k);
-        VBox v = new VBox(16);
+        VBox v = new VBox(10);
 
-        Button obnov = Ui.tlacidlo("Obnoviť", "button-secondary");
+        Button obnov = new Button("Obnoviť");
         obnov.setOnAction(e -> okno.domov());
         if (k.jeOperator()) {
-            Button otvor = Ui.tlacidlo("Otvoriť účet", "button-primary");
+            Button otvor = new Button("Otvoriť účet");
             otvor.setOnAction(e -> okno.novyUcet());
             v.getChildren().add(Ui.hlavicka("Bankové účty", obnov, otvor));
         } else {
@@ -30,9 +30,15 @@ final class UctyView {
         }
         v.getChildren().add(TabulkaUctov.vytvor(okno, ucty));
 
+        if (!k.jeOperator()) {
+            TitledPane vklad = new TitledPane("Vklad na iný účet", PohybForm.vytvor(okno, null, false));
+            vklad.setExpanded(false);
+            v.getChildren().add(vklad);
+        }
+
         if (k.jeOperator() && !ucty.isEmpty()) {
             String pokyn = Pokyny.novy();
-            Button urok = Ui.tlacidlo("Pripísať úrok všetkým účtom", "button-secondary");
+            Button urok = new Button("Pripísať úrok všetkým účtom");
             urok.setOnAction(e -> {
                 if (!Ui.potvrd("Naozaj pripísať úrok všetkým účtom v banke?")) return;
                 Ui.bezpecne(okno, () -> {

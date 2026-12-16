@@ -3,13 +3,14 @@ package sk.mojabanka.ui;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
+import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import sk.mojabanka.model.Ucet;
 
 import java.math.BigDecimal;
 import java.util.List;
 
-/** Tabuľka účtov (číslo účtu je odkaz na detail) - zdieľaná obrazovkami účtov a klienta. */
+/** Tabuľka účtov (kliknutím na číslo účtu sa otvorí detail) - zdieľaná obrazovkami účtov a klienta. */
 final class TabulkaUctov {
     private TabulkaUctov() { }
 
@@ -17,12 +18,13 @@ final class TabulkaUctov {
         TableView<Ucet> t = new TableView<>(FXCollections.observableArrayList(ucty));
 
         TableColumn<Ucet, String> cislo = new TableColumn<>("Číslo účtu");
+        cislo.setMinWidth(170);
         cislo.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().cisloUctu()));
         cislo.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
                 if (empty || item == null) { setGraphic(null); return; }
-                Hyperlink h = new Hyperlink(item);
+                Button h = new Button(item);
                 h.setOnAction(e -> okno.detailUctu(item));
                 setGraphic(h);
             }
@@ -40,10 +42,10 @@ final class TabulkaUctov {
         zostatok.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(BigDecimal suma, boolean empty) {
                 super.updateItem(suma, empty);
+                setAlignment(Pos.CENTER_RIGHT);
                 setText(empty || suma == null ? null : Ui.suma(suma) + " €");
             }
         });
-        zostatok.setStyle("-fx-alignment: CENTER-RIGHT;");
 
         t.getColumns().addAll(List.of(cislo, majitel, typ, zostatok));
         t.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
@@ -54,9 +56,9 @@ final class TabulkaUctov {
 
     /** Pri dlhom zozname necháme posúvanie na TableView. */
     static void nastavVysku(TableView<?> t) {
-        t.setFixedCellSize(36);
+        t.setFixedCellSize(32);
         int riadky = Math.min(14, Math.max(t.getItems().size(), 2));
-        t.setPrefHeight(riadky * 36 + 38 + 14);   // + rezerva pre vodorovný posuvník
+        t.setPrefHeight(riadky * t.getFixedCellSize() + 28 + 16);   // + rezerva pre vodorovný posuvník
         t.setMinHeight(t.getPrefHeight());
         t.setMaxHeight(t.getPrefHeight());
     }

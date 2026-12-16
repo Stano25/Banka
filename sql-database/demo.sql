@@ -1,4 +1,4 @@
--- Iba pre prázdnu školskú databázu. Prihlasovacie údaje sú v README.
+-- Iba pre prázdnu školskú databázu. Prihlasovacie údaje sú v dokumentácii.
 INSERT INTO klienti (meno, priezvisko, email, heslo, pristupove_prava) VALUES
     ('Admin', 'Bankár', 'operator@banka.sk', 'pbkdf2:sha256:1000000$3EH24EG8tqxa820v$5fb0be4d2ad1bbbe645430c5f2bc2c0fc197ccfc5eb812fb118f69be6c187183', 'operator'),
     ('Eva', 'Malá', 'eva.mala@test.sk', 'pbkdf2:sha256:1000000$5gWayEPKaLeZX3Gi$35e1125119b7c6a94fc3ee63d45235c4e8c1ff363ee3674906ab0349177508da', 'majitel'),

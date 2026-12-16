@@ -1,22 +1,20 @@
 package sk.mojabanka.ui;
 
-import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.ColumnConstraints;
 
 /** Úvodná obrazovka: prihlásenie a vklad bez prihlásenia (ako web "/" bez session). */
 final class PrihlasenieView {
     private PrihlasenieView() { }
 
     static Node vytvor(Okno okno) {
-        TextField email = Ui.textPole("");
+        TextField email = new TextField();
         PasswordField heslo = new PasswordField();
-        Button prihlas = Ui.tlacidlo("Prihlásiť sa", "button-primary");
+        Button prihlas = new Button("Prihlásiť sa");
 
         Runnable akcia = () -> {
             String e = email.getText(), h = heslo.getText();
@@ -30,15 +28,16 @@ final class PrihlasenieView {
         heslo.setOnAction(ev -> akcia.run());
         email.setOnAction(ev -> heslo.requestFocus());
 
-        VBox login = Ui.panel(Ui.podnadpis("Prihlásenie do banky"),
-                Ui.pole("E-mail", email), Ui.pole("Heslo", heslo), prihlas);
-        VBox vklad = Ui.panel(Ui.podnadpis("Vklad bez prihlásenia"), PohybForm.vytvor(okno, null, false));
-        HBox.setHgrow(login, Priority.ALWAYS);
-        HBox.setHgrow(vklad, Priority.ALWAYS);
-        login.setMaxWidth(Double.MAX_VALUE);
-        vklad.setMaxWidth(Double.MAX_VALUE);
-        HBox panely = new HBox(20, login, vklad);
-        panely.setAlignment(Pos.TOP_CENTER);
-        return new VBox(16, Ui.nadpis("Internet banking"), panely);
+        GridPane login = Ui.formular();
+        Ui.pole(login, "E-mail", email);
+        Ui.pole(login, "Heslo", heslo);
+        login.add(prihlas, 1, 2);
+        GridPane panely = Ui.formular();
+        ColumnConstraints stlpec = new ColumnConstraints();
+        stlpec.setPercentWidth(50);
+        panely.getColumnConstraints().addAll(stlpec, stlpec);
+        panely.addRow(0, Ui.skupina("Prihlásenie do banky", login),
+                Ui.skupina("Vklad bez prihlásenia", PohybForm.vytvor(okno, null, false)));
+        return panely;
     }
 }

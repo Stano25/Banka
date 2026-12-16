@@ -20,7 +20,7 @@ public final class UcetDao {
             """;
 
     private static Ucet zRiadku(ResultSet rs) throws SQLException {
-        return new Ucet(rs.getString("cislo_uctu"), rs.getInt("id_majitela"),
+        return Ucet.vytvor(rs.getString("cislo_uctu"), rs.getInt("id_majitela"),
                 TypUctu.valueOf(rs.getString("typ_uctu")),
                 BigDecimal.valueOf(rs.getDouble("zostatok")), BigDecimal.valueOf(rs.getDouble("urok")),
                 BigDecimal.valueOf(rs.getDouble("limit_precerpania")), BigDecimal.valueOf(rs.getDouble("urok_v_minuse")),
@@ -70,10 +70,19 @@ public final class UcetDao {
         }
     }
 
-    public static void zostatok(Connection c, String cislo, BigDecimal suma) throws SQLException {
+    public static void zapisPohyb(Connection c, Ucet u, String operacia) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                INSERT INTO historia(operacia, klient, ucet, pred, po)
+                SELECT ?, id_majitela, cislo_uctu, zostatok, ? FROM ucty WHERE cislo_uctu=?
+                """)) {
+            ps.setString(1, operacia);
+            ps.setBigDecimal(2, u.zostatok());
+            ps.setString(3, u.cisloUctu());
+            ps.executeUpdate();
+        }
         try (PreparedStatement ps = c.prepareStatement("UPDATE ucty SET zostatok=? WHERE cislo_uctu=?")) {
-            ps.setBigDecimal(1, suma);
-            ps.setString(2, cislo);
+            ps.setBigDecimal(1, u.zostatok());
+            ps.setString(2, u.cisloUctu());
             ps.executeUpdate();
         }
     }

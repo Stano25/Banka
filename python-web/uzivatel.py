@@ -1,10 +1,15 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
+from hmac import compare_digest
+
+from werkzeug.security import check_password_hash, generate_password_hash
+
+METODA_HESLA = "pbkdf2:sha256:1000000"
 
 
 @dataclass
 class Klient:
-    id: int
+    id: int | None
     meno: str
     priezvisko: str
     email: str
@@ -12,6 +17,18 @@ class Klient:
     datum_narodenia: date | None
     adresa: str | None
     telefon: str | None
+
+    _hash_hesla: str | None = field(default=None, repr=False)
+
+    def nastav_heslo(self, heslo):
+        self._hash_hesla = generate_password_hash(heslo, method=METODA_HESLA)
+
+    @property
+    def hash_hesla(self):
+        return self._hash_hesla
+
+    def __str__(self):
+        return f"{self.meno} {self.priezvisko} ({self.email})"
 
     @classmethod
     def z_riadku(cls, r):
@@ -50,3 +67,31 @@ KLIENTI_SQL = """
 def najdi_klienta(db, id):
     r = db.execute(KLIENTI_SQL + " WHERE k.id = ?", (id,)).fetchone()
     return Klient.z_riadku(r) if r else None
+
+
+def prihlas(db, email, heslo):
+    r = db.execute(
+        "SELECT id, heslo FROM klienti WHERE email = ? COLLATE NOCASE",
+        (email.strip().lower(),),
+    ).fetchone()
+    if not heslo or not r:
+        platne = False
+    elif r["heslo"].startswith(METODA_HESLA + "$"):
+        platne = check_password_hash(r["heslo"], heslo)
+    elif r["heslo"].startswith(("pbkdf2:", "scrypt:", "$2", "$argon2")):
+        # Neznámy formát hashu nesmie fungovať ako samotné heslo.
+        platne = False
+    else:
+        # Staršie účty vytvorené Javou prevedieme pri úspešnom prihlásení.
+        platne = compare_digest(r["heslo"].encode(), heslo.encode())
+        if platne:
+            with db:
+                db.execute(
+                    "UPDATE klienti SET heslo=? WHERE id=? AND heslo=?",
+                    (
+                        generate_password_hash(heslo, method=METODA_HESLA),
+                        r["id"],
+                        r["heslo"],
+                    ),
+                )
+    return r["id"] if platne else None

@@ -12,6 +12,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>17</maven.compiler.release>
         <javafx.version>21.0.2</javafx.version>
+        <spustac>sk.mojabanka.ui.Launcher</spustac>
     </properties>
 
     <dependencies>
@@ -26,6 +27,13 @@
             <version>3.45.3.0</version>
         </dependency>
     </dependencies>
+
+    <profiles>
+        <profile>
+            <id>konzola</id>
+            <properties><spustac>sk.mojabanka.Konzola</spustac></properties>
+        </profile>
+    </profiles>
 
     <build>
         <!-- Jedna schéma aj pri spustení Javy bez Flasku. -->
@@ -52,7 +60,7 @@
                 <artifactId>javafx-maven-plugin</artifactId>
                 <version>0.0.8</version>
                 <configuration>
-                    <mainClass>sk.mojabanka.ui.Launcher</mainClass>
+                    <mainClass>${spustac}</mainClass>
                 </configuration>
             </plugin>
         </plugins>

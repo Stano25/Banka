@@ -56,7 +56,7 @@ public final class KlientDao {
         }
     }
 
-    public static int pridaj(Connection c, Klient k, String hash) throws SQLException {
+    public static int pridaj(Connection c, Klient k) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 INSERT INTO klienti (meno, priezvisko, email, heslo, pristupove_prava)
                 VALUES (?,?,?,?,?) RETURNING id
@@ -64,7 +64,7 @@ public final class KlientDao {
             ps.setString(1, k.meno());
             ps.setString(2, k.priezvisko());
             ps.setString(3, k.email());
-            ps.setString(4, hash);
+            ps.setString(4, k.hashHesla());
             ps.setString(5, k.rola().kod());
             try (ResultSet rs = ps.executeQuery()) {
                 rs.next();

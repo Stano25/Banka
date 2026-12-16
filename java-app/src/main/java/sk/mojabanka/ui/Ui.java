@@ -38,64 +38,47 @@ final class Ui {
 
     static String text(String s) { return s == null || s.isBlank() ? "—" : s; }
 
-    static Label nadpis(String text) {
-        Label l = new Label(text);
-        l.getStyleClass().add("h1");
-        l.setWrapText(true);
-        return l;
-    }
-
-    static Label podnadpis(String text) {
-        Label l = new Label(text);
-        l.getStyleClass().add("h2");
-        return l;
-    }
-
-    static Button tlacidlo(String text, String styl) {
-        Button b = new Button(text);
-        b.getStyleClass().add(styl);
-        return b;
-    }
-
     static Button spat(String text, Runnable akcia) {
-        Button b = new Button("← " + text);
-        b.getStyleClass().add("link-back");
-        b.setStyle("-fx-background-color: transparent;");
+        Button b = new Button("Späť na " + text);
         b.setOnAction(e -> akcia.run());
         return b;
     }
 
-    static VBox panel(Node... deti) {
-        VBox p = new VBox(12, deti);
-        p.getStyleClass().add("panel");
-        return p;
+    static TitledPane skupina(String nazov, Node obsah) {
+        TitledPane panel = new TitledPane(nazov, obsah);
+        panel.setCollapsible(false);
+        return panel;
     }
 
-    static VBox pole(String popis, Control ovladac) {
-        Label l = new Label(popis);
-        l.getStyleClass().add("field-label");
+    static GridPane formular() {
+        GridPane grid = new GridPane();
+        grid.setHgap(12);
+        grid.setVgap(8);
+        return grid;
+    }
+
+    static void pole(GridPane grid, String popis, Control ovladac) {
+        Label label = new Label(popis);
+        label.setLabelFor(ovladac);
         ovladac.setMaxWidth(Double.MAX_VALUE);
-        return new VBox(4, l, ovladac);
+        GridPane.setHgrow(ovladac, Priority.ALWAYS);
+        grid.addRow(grid.getRowCount(), label, ovladac);
+    }
+
+    static void udaj(GridPane grid, String nazov, String hodnota) {
+        Label text = new Label(hodnota);
+        text.setWrapText(true);
+        grid.addRow(grid.getRowCount(), new Label(nazov), text);
     }
 
     static TextField textPole(String hodnota) {
         return new TextField(hodnota == null ? "" : hodnota);
     }
 
-    static HBox riadokUdaja(String nazov, String hodnota) {
-        Label n = new Label(nazov);
-        n.getStyleClass().add("dt");
-        n.setMinWidth(150);
-        Label h = new Label(hodnota);
-        h.getStyleClass().add("dd");
-        h.setWrapText(true);
-        return new HBox(10, n, h);
-    }
-
     static HBox hlavicka(String nadpis, Node... vpravo) {
         Region medzera = new Region();
         HBox.setHgrow(medzera, Priority.ALWAYS);
-        HBox h = new HBox(12, nadpis(nadpis), medzera);
+        HBox h = new HBox(8, new Label(nadpis), medzera);
         h.getChildren().addAll(vpravo);
         h.setAlignment(Pos.CENTER_LEFT);
         return h;

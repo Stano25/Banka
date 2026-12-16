@@ -3,7 +3,7 @@ package sk.mojabanka.ui;
 import javafx.scene.control.Button;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.GridPane;
 import sk.mojabanka.service.BankaService;
 import sk.mojabanka.service.Pokyny;
 
@@ -17,12 +17,12 @@ final class PohybForm {
      * @param pevnyUcet číslo účtu v detaile, alebo null (vklad bez prihlásenia - pýta si číslo účtu)
      * @param vyber     zobraziť tlačidlo Vybrať peniaze
      */
-    static VBox vytvor(Okno okno, String pevnyUcet, boolean vyber) {
-        TextField ucetPole = Ui.textPole("");
-        TextField sumaPole = Ui.textPole("");
+    static GridPane vytvor(Okno okno, String pevnyUcet, boolean vyber) {
+        TextField ucetPole = new TextField();
+        TextField sumaPole = new TextField();
         sumaPole.setPromptText("0,00");
-        Button vklad = Ui.tlacidlo("Vložiť peniaze", "button-primary");
-        Button vyberBtn = Ui.tlacidlo("Vybrať peniaze", "button-secondary");
+        Button vklad = new Button("Vložiť peniaze");
+        Button vyberBtn = new Button("Vybrať peniaze");
         String pokyn = Pokyny.novy();   // jeden token na jedno odoslanie formulára
 
         Runnable po = () -> {
@@ -47,12 +47,12 @@ final class PohybForm {
             });
         });
 
-        VBox f = new VBox(12);
-        if (pevnyUcet == null) f.getChildren().add(Ui.pole("Číslo účtu", ucetPole));
-        f.getChildren().add(Ui.pole("Suma v EUR", sumaPole));
-        HBox akcie = new HBox(10, vklad);
+        GridPane f = Ui.formular();
+        if (pevnyUcet == null) Ui.pole(f, "Číslo účtu", ucetPole);
+        Ui.pole(f, "Suma v EUR", sumaPole);
+        HBox akcie = new HBox(8, vklad);
         if (vyber && pevnyUcet != null) akcie.getChildren().add(vyberBtn);
-        f.getChildren().add(akcie);
+        f.add(akcie, 1, f.getRowCount());
         return f;
     }
 }

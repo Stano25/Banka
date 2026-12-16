@@ -18,11 +18,11 @@ from flask import (
     session,
     url_for,
 )
-from werkzeug.security import check_password_hash, generate_password_hash
 
+from banka import novy_pokyn, odstran_klienta, odstran_ucet, uloz_klienta, uloz_ucet
 from db import dalsie_cislo_uctu, get_connection, priprav_databazu
-from peniaze import pripis_urok, uloz_zostatok
-from uzivatel import KLIENTI_SQL, Klient, najdi_klienta
+from peniaze import Ucet, pripis_urok
+from uzivatel import KLIENTI_SQL, Klient, najdi_klienta, prihlas
 
 priprav_databazu()
 app = Flask(__name__)
@@ -37,7 +37,6 @@ UCTY_SQL = """
     SELECT u.*, k.meno, k.priezvisko FROM ucty u
     JOIN klienti k ON k.id = u.id_majitela
 """
-METODA_HESLA = "pbkdf2:sha256:1000000"
 
 
 @app.before_request
@@ -121,34 +120,10 @@ def index():
 
 @app.post("/prihlasenie")
 def prihlasenie():
-    r = g.db.execute(
-        "SELECT id, heslo FROM klienti WHERE email = ? COLLATE NOCASE",
-        (formular("email").lower(),),
-    ).fetchone()
-    heslo = request.form.get("heslo", "")
-    if not heslo or not r:
-        platne = False
-    elif r["heslo"].startswith(METODA_HESLA + "$"):
-        platne = check_password_hash(r["heslo"], heslo)
-    elif r["heslo"].startswith(("pbkdf2:", "scrypt:", "$2", "$argon2")):
-        # Neznámy formát hashu nesmie fungovať ako samotné heslo.
-        platne = False
-    else:
-        # Staršie účty vytvorené Javou prevedieme pri úspešnom prihlásení.
-        platne = compare_digest(r["heslo"].encode(), heslo.encode())
-        if platne:
-            with g.db:
-                g.db.execute(
-                    "UPDATE klienti SET heslo=? WHERE id=? AND heslo=?",
-                    (
-                        generate_password_hash(heslo, method=METODA_HESLA),
-                        r["id"],
-                        r["heslo"],
-                    ),
-                )
-    if platne:
+    id_klienta = prihlas(g.db, formular("email"), request.form.get("heslo", ""))
+    if id_klienta is not None:
         session.clear()
-        session["id"] = r["id"]
+        session["id"] = id_klienta
     else:
         flash("E-mail alebo heslo je nesprávne.", "chyba")
     return redirect(url_for("index"))
@@ -182,15 +157,11 @@ def zapis_operatora():
         abort(403)
 
 
-def novy_pokyn():
-    """Token aj zmena zostatku sa uložia spolu, pri chybe sa obe vrátia."""
+def token_pokynu():
     token = formular("pokyn")
     if not re.fullmatch("[0-9a-f]{32}", token):
         abort(400)
-    vlozene = g.db.execute(
-        "INSERT INTO vykonane_pokyny VALUES (?) ON CONFLICT DO NOTHING", (token,)
-    )
-    return vlozene.rowcount == 1
+    return token
 
 
 @app.post("/pohyb")
@@ -206,25 +177,22 @@ def pohyb():
             raise ValueError("Suma musí byť väčšia ako nula.")
         with g.db:
             # INSERT tokenu získa zámok pred čítaním zostatku.
-            if not novy_pokyn():
+            if not novy_pokyn(g.db, token_pokynu()):
                 flash("Tento pokyn už bol spracovaný.")
             elif operacia == "vyber":
-                u = pristupny_ucet(ucet)
-                zostatok = Decimal(str(u["zostatok"])) - suma
-                limit = u["limit_precerpania"] if u["typ_uctu"] == "MINUS" else 0
-                if zostatok < -Decimal(str(limit or 0)):
-                    raise ValueError(
-                        "Na účte nie je dostatok disponibilných prostriedkov."
-                    )
-                uloz_zostatok(g.db, ucet, zostatok)
+                model = Ucet.z_riadku(pristupny_ucet(ucet))
+                model.vyber(g.klient, suma)
+                model.uloz_pohyb(g.db, "výber")
                 flash("Výber bol zaúčtovaný.")
             else:
                 u = g.db.execute(
-                    "SELECT zostatok FROM ucty WHERE cislo_uctu=?", (ucet,)
+                    "SELECT * FROM ucty WHERE cislo_uctu=?", (ucet,)
                 ).fetchone()
                 if not u:
                     raise ValueError("Účet s týmto číslom neexistuje.")
-                uloz_zostatok(g.db, ucet, Decimal(str(u["zostatok"])) + suma)
+                model = Ucet.z_riadku(u)
+                model.vklad(suma)
+                model.uloz_pohyb(g.db, "vklad")
                 flash("Vklad bol zaúčtovaný.")
     except ValueError as chyba:
         flash(str(chyba), "chyba")
@@ -327,34 +295,24 @@ def novy_klient(id=None):
                 heslo, rola = request.form.get("heslo", ""), formular("rola")
                 if not heslo or rola not in ROLY:
                     raise ValueError("Vyplňte heslo a vyberte rolu.")
-                heslo = generate_password_hash(heslo, method=METODA_HESLA)
+            else:
+                rola = klient.rola
+            datum, adresa, telefon = profil
+            osoba = Klient(
+                id,
+                *osoba,
+                rola,
+                date.fromisoformat(datum) if datum else None,
+                adresa,
+                telefon,
+            )
+            if klient is None:
+                osoba.nastav_heslo(heslo)
             with g.db:
                 zapis_operatora()
-                if klient is None:
-                    zapis = g.db.execute(
-                        """
-                        INSERT INTO klienti (meno, priezvisko, email, heslo, pristupove_prava)
-                        VALUES (?, ?, ?, ?, ?)
-                    """,
-                        (*osoba, heslo, rola),
-                    )
-                    id = zapis.lastrowid
-                else:
-                    zapis = g.db.execute(
-                        "UPDATE klienti SET meno=?, priezvisko=?, email=? WHERE id=?",
-                        (*osoba, id),
-                    )
-                    if not zapis.rowcount:
-                        abort(404)
-                g.db.execute(
-                    """
-                    INSERT INTO profily (id_klienta, datum_narodenia, adresa, telefon)
-                    VALUES (?, ?, ?, ?)
-                    ON CONFLICT(id_klienta) DO UPDATE SET datum_narodenia=excluded.datum_narodenia,
-                        adresa=excluded.adresa, telefon=excluded.telefon
-                """,
-                    (id, *profil),
-                )
+                id = uloz_klienta(g.db, osoba)
+                if id is None:
+                    abort(404)
             flash("Údaje klienta boli uložené." if klient else "Klient bol pridaný.")
             return redirect(url_for("detail_klienta", id=id))
         except sqlite3.IntegrityError:
@@ -377,7 +335,7 @@ def zmaz_klienta(id):
         if formular("potvrdenie") != klient.email:
             flash("Na potvrdenie zadajte e-mail klienta.", "chyba")
             return redirect(url_for("detail_klienta", id=id))
-        g.db.execute("DELETE FROM klienti WHERE id=?", (id,))
+        odstran_klienta(g.db, id)
     flash("Klient a jeho účty boli zmazané.")
     return redirect(url_for("klienti"))
 
@@ -420,20 +378,7 @@ def novy_ucet():
                 majitel, typ, urok, limit, urok_minus = nastavenia_uctu()
                 if suma < -limit:
                     raise ValueError("Počiatočný zostatok je pod povoleným limitom.")
-                g.db.execute(
-                    """INSERT INTO ucty
-                       (cislo_uctu, id_majitela, typ_uctu, zostatok, urok, limit_precerpania, urok_v_minuse)
-                       VALUES (?,?,?,?,?,?,?)""",
-                    (
-                        ucet,
-                        majitel,
-                        typ,
-                        str(suma),
-                        str(urok),
-                        str(limit),
-                        str(urok_minus),
-                    ),
-                )
+                uloz_ucet(g.db, ucet, majitel, typ, urok, limit, urok_minus, suma)
             flash("Účet bol otvorený.")
             return redirect(url_for("detail_uctu", cislo_uctu=ucet))
         except sqlite3.IntegrityError as chyba:
@@ -478,13 +423,7 @@ def uprav_ucet(cislo_uctu):
                 povodny_limit = Decimal(str(ucet["limit_precerpania"] or 0))
                 if limit < povodny_limit and zostatok < -limit:
                     raise ValueError("Zostatok je pod novým limitom prečerpania.")
-                g.db.execute(
-                    """
-                    UPDATE ucty SET id_majitela=?, typ_uctu=?, urok=?, limit_precerpania=?, urok_v_minuse=?
-                    WHERE cislo_uctu=?
-                """,
-                    (majitel, typ, str(urok), str(limit), str(urok_minus), cislo_uctu),
-                )
+                uloz_ucet(g.db, cislo_uctu, majitel, typ, urok, limit, urok_minus)
             flash("Zmeny účtu boli uložené.")
             return redirect(url_for("detail_uctu", cislo_uctu=cislo_uctu))
         except ValueError as chyba:
@@ -513,7 +452,7 @@ def urok():
             zapis_operatora()
             if ucet:
                 pristupny_ucet(ucet)
-            if novy_pokyn():
+            if novy_pokyn(g.db, token_pokynu()):
                 pripis_urok(g.db, ucet)
                 flash("Úrok bol pripísaný.")
             else:
@@ -533,8 +472,7 @@ def zrusenie(cislo_uctu):
         return redirect(url_for("detail_uctu", cislo_uctu=cislo_uctu))
     with g.db:
         zapis_operatora()
-        zapis = g.db.execute("DELETE FROM ucty WHERE cislo_uctu=?", (cislo_uctu,))
-        if not zapis.rowcount:
+        if not odstran_ucet(g.db, cislo_uctu):
             abort(404)
     flash("Účet bol zrušený.")
     return redirect(url_for("index"))

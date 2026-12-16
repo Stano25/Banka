@@ -2,6 +2,7 @@ package sk.mojabanka.ui;
 
 import javafx.scene.Node;
 import javafx.scene.control.*;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
 import javafx.util.converter.LocalDateStringConverter;
 import sk.mojabanka.model.Klient;
@@ -43,7 +44,7 @@ final class NovyKlientView {
             }
         });
 
-        Button uloz = Ui.tlacidlo(novy ? "Pridať klienta" : "Uložiť zmeny", "button-primary");
+        Button uloz = new Button(novy ? "Pridať klienta" : "Uložiť zmeny");
         uloz.setOnAction(e -> {
             String text = datum.getEditor().getText().strip();
             String iso;
@@ -68,13 +69,22 @@ final class NovyKlientView {
             }, ex -> okno.oznam(ex.getMessage(), true));
         });
 
-        VBox form = Ui.panel(Ui.pole("Meno", meno), Ui.pole("Priezvisko", priezvisko), Ui.pole("E-mail", email));
-        if (novy) form.getChildren().addAll(Ui.pole("Heslo", heslo), Ui.pole("Rola", rola));
-        form.getChildren().addAll(Ui.pole("Dátum narodenia (voliteľné)", datum),
-                Ui.pole("Adresa (voliteľné)", adresa), Ui.pole("Telefón (voliteľné)", telefon), uloz);
-        form.setMaxWidth(520);
-        Button spat = novy ? Ui.spat("Klienti banky", okno::klienti)
-                : Ui.spat("Detail klienta", () -> okno.detailKlienta(klient.id()));
-        return new VBox(16, spat, Ui.nadpis(novy ? "Nový klient" : "Úprava klienta"), form);
+        GridPane form = Ui.formular();
+        Ui.pole(form, "Meno", meno);
+        Ui.pole(form, "Priezvisko", priezvisko);
+        Ui.pole(form, "E-mail", email);
+        if (novy) {
+            Ui.pole(form, "Heslo", heslo);
+            Ui.pole(form, "Rola", rola);
+        }
+        Ui.pole(form, "Dátum narodenia (voliteľné)", datum);
+        Ui.pole(form, "Adresa (voliteľné)", adresa);
+        Ui.pole(form, "Telefón (voliteľné)", telefon);
+        form.add(uloz, 1, form.getRowCount());
+        Button spat = novy ? Ui.spat("zoznam klientov", okno::klienti)
+                : Ui.spat("detail klienta", () -> okno.detailKlienta(klient.id()));
+        TitledPane panel = Ui.skupina(novy ? "Nový klient" : "Úprava klienta", form);
+        panel.setMaxWidth(520);
+        return new VBox(10, spat, panel);
     }
 }
