@@ -18,7 +18,9 @@ import static sk.mojabanka.service.Pokyny.novy;
 
 public class Konzola {
     private static void over(boolean vysledok, String popis) {
-        if (!vysledok) throw new AssertionError(popis);
+        if (!vysledok) {
+            throw new AssertionError(popis);
+        }
         System.out.println("[OK] " + popis);
     }
 

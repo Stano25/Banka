@@ -31,7 +31,9 @@ public final class Databaza {
 
     public static Databaza najdi() {
         String zadana = System.getProperty("banka.db", System.getenv("BANKA_DB"));
-        if (zadana != null && !zadana.isBlank()) return new Databaza(Path.of(zadana));
+        if (zadana != null && !zadana.isBlank()) {
+            return new Databaza(Path.of(zadana));
+        }
 
         // Funguje z koreňa projektu, z java-app aj z adresárov IDE v projekte.
         for (Path dir = Path.of("").toAbsolutePath(); dir != null; dir = dir.getParent()) {
@@ -52,7 +54,9 @@ public final class Databaza {
     private static String skript(String nazov) throws IOException {
         // Maven kopíruje oba súbory z priečinka sql-database do classpath.
         try (InputStream vstup = Databaza.class.getResourceAsStream("/" + nazov)) {
-            if (vstup == null) throw new IOException("Chýba " + nazov + ". Spustite mvn compile.");
+            if (vstup == null) {
+                throw new IOException("Chýba " + nazov + ". Spustite mvn compile.");
+            }
             return new String(vstup.readAllBytes(), StandardCharsets.UTF_8);
         }
     }
@@ -68,7 +72,9 @@ public final class Databaza {
                 try (ResultSet rs = s.executeQuery("SELECT 1 FROM klienti LIMIT 1")) {
                     prazdna = !rs.next();
                 }
-                if (prazdna) s.executeUpdate(skript("demo.sql"));
+                if (prazdna) {
+                    s.executeUpdate(skript("demo.sql"));
+                }
                 c.commit();
             }
         } catch (IOException | SQLException e) {

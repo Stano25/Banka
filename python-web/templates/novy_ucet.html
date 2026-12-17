@@ -1,15 +1,32 @@
 {% extends "base.html" %}
 {% from "prvky.html" import ochrana with context %}
-{% block title %}{{ 'Úprava účtu' if ucet else 'Otvorenie účtu' }}{% endblock %}
+{% if ucet %}
+  {% set nadpis = 'Úprava účtu' %}
+  {% set tlacidlo = 'Uložiť zmeny' %}
+  {% set majitel = ucet.id_majitela|string %}
+  {% set typ = ucet.typ_uctu %}
+  {% set urok = ucet.urok %}
+  {% set limit = ucet.limit_precerpania or 0 %}
+  {% set urok_minus = ucet.urok_v_minuse or 0 %}
+{% else %}
+  {% set nadpis = 'Otvorenie účtu' %}
+  {% set tlacidlo = 'Otvoriť účet' %}
+  {% set majitel = '' %}
+  {% set typ = 'BEZNY' %}
+  {% set urok = 0 %}
+  {% set limit = 0 %}
+  {% set urok_minus = 0 %}
+{% endif %}
+{% block title %}{{ nadpis }}{% endblock %}
 {% block content %}
-  {% set majitel = request.form.get('majitel', ucet.id_majitela|string if ucet else '') %}
-  {% set typ = request.form.get('typ', ucet.typ_uctu if ucet else 'BEZNY') %}
+  {% set majitel = request.form.get('majitel', majitel) %}
+  {% set typ = request.form.get('typ', typ) %}
   {% if ucet %}
     <a class="back" href="{{ url_for('detail_uctu', cislo_uctu=cislo_uctu) }}">← Detail účtu</a>
   {% else %}
     <a class="back" href="{{ url_for('index') }}">← Prehľad účtov</a>
   {% endif %}
-  <h1>{{ 'Úprava účtu' if ucet else 'Otvorenie účtu' }}</h1>
+  <h1>{{ nadpis }}</h1>
   <form class="fields panel form-page" method="post">{{ ochrana() }}
     <label>Číslo účtu
       {% if ucet %}
@@ -25,13 +42,13 @@
     {% if not ucet %}
       <label>Počiatočný zostatok (€)<input name="zostatok" value="{{ request.form.get('zostatok', '0') }}" inputmode="decimal" required></label>
     {% endif %}
-    <label>Úrok (%)<input name="urok" value="{{ request.form.get('urok', ucet.urok if ucet else 0) }}" inputmode="decimal" required></label>
+    <label>Úrok (%)<input name="urok" value="{{ request.form.get('urok', urok) }}" inputmode="decimal" required></label>
     <fieldset><legend>Pre účet s prečerpaním</legend>
-      <label>Limit prečerpania (€)<input name="limit" value="{{ request.form.get('limit', ucet.limit_precerpania or 0 if ucet else 0) }}" inputmode="decimal"></label>
-      <label>Úrok v mínuse (%)<input name="urok_minus" value="{{ request.form.get('urok_minus', ucet.urok_v_minuse or 0 if ucet else 0) }}" inputmode="decimal"></label>
+      <label>Limit prečerpania (€)<input name="limit" value="{{ request.form.get('limit', limit) }}" inputmode="decimal"></label>
+      <label>Úrok v mínuse (%)<input name="urok_minus" value="{{ request.form.get('urok_minus', urok_minus) }}" inputmode="decimal"></label>
     </fieldset>
     <div class="actions">
-      <button type="submit">{{ 'Uložiť zmeny' if ucet else 'Otvoriť účet' }}</button>
+      <button type="submit">{{ tlacidlo }}</button>
       {% if ucet %}
         <a class="button secondary" href="{{ url_for('detail_uctu', cislo_uctu=cislo_uctu) }}">Zrušiť</a>
       {% endif %}

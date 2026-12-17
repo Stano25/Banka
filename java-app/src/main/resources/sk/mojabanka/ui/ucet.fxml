@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox spacing="10" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="sk.mojabanka.ui.UcetController">
+    <HBox alignment="CENTER_LEFT" spacing="8">
+        <Label fx:id="nadpis" text="Detail účtu" style="-fx-font-size: 16px; -fx-font-weight: bold;"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button text="Späť na prehľad účtov" onAction="#spat"/>
+        <Button fx:id="upravBtn" text="Upraviť účet" onAction="#uprav"/>
+    </HBox>
+    <GridPane hgap="12">
+        <columnConstraints>
+            <ColumnConstraints percentWidth="48"/>
+            <ColumnConstraints percentWidth="52"/>
+        </columnConstraints>
+        <TitledPane text="Údaje o účte" collapsible="false" GridPane.valignment="TOP" GridPane.fillHeight="false">
+            <GridPane hgap="12" vgap="8">
+                <Label text="Číslo účtu" GridPane.rowIndex="0"/>
+                <Label fx:id="cislo" wrapText="true" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+                <Label text="Majiteľ" GridPane.rowIndex="1"/>
+                <Label fx:id="majitel" wrapText="true" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                <Label text="Zostatok" GridPane.rowIndex="2"/>
+                <Label fx:id="zostatok" wrapText="true" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+                <Label text="Úrok" GridPane.rowIndex="3"/>
+                <Label fx:id="urok" wrapText="true" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="3"/>
+                <Label fx:id="limitPopis" text="Limit prečerpania" GridPane.rowIndex="4"/>
+                <Label fx:id="limit" wrapText="true" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="4"/>
+                <Label fx:id="urokMinusPopis" text="Úrok v mínuse" GridPane.rowIndex="5"/>
+                <Label fx:id="urokMinus" wrapText="true" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="5"/>
+            </GridPane>
+        </TitledPane>
+        <VBox spacing="8" GridPane.columnIndex="1" GridPane.valignment="TOP">
+            <TitledPane fx:id="operacie" text="Vklad a výber" collapsible="false">
+                <fx:include fx:id="pohyb" source="pohyb.fxml"/>
+            </TitledPane>
+            <TitledPane fx:id="urocenie" text="Úročenie účtu" expanded="false">
+                <VBox><Button text="Pripísať úrok" onAction="#pripisUrok"/></VBox>
+            </TitledPane>
+            <TitledPane fx:id="rusenie" text="Zrušenie účtu" expanded="false">
+                <VBox spacing="8">
+                    <Label text="Na potvrdenie zopakujte číslo účtu"/>
+                    <TextField fx:id="potvrdenie"/>
+                    <Button text="Zrušiť účet" onAction="#zrus"/>
+                </VBox>
+            </TitledPane>
+        </VBox>
+    </GridPane>
+</VBox>

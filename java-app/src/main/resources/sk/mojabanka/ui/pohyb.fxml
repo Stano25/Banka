@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<GridPane hgap="12" vgap="8" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="sk.mojabanka.ui.PohybController">
+    <Label fx:id="popisUctu" text="Číslo účtu"/>
+    <TextField fx:id="ucetPole" GridPane.columnIndex="1" GridPane.hgrow="ALWAYS"/>
+    <Label text="Suma v EUR" GridPane.rowIndex="1"/>
+    <TextField fx:id="sumaPole" promptText="0,00" GridPane.columnIndex="1" GridPane.rowIndex="1" GridPane.hgrow="ALWAYS"/>
+    <HBox spacing="8" GridPane.columnIndex="1" GridPane.rowIndex="2">
+        <Button text="Vložiť peniaze" onAction="#vloz"/>
+        <Button fx:id="vyberBtn" text="Vybrať peniaze" onAction="#vyber"/>
+    </HBox>
+</GridPane>

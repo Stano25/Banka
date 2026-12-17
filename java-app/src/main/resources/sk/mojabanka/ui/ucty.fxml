@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox spacing="10" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="sk.mojabanka.ui.UctyController">
+    <HBox alignment="CENTER_LEFT" spacing="8">
+        <Label fx:id="nadpis" text="Bankové účty" style="-fx-font-size: 16px; -fx-font-weight: bold;"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button text="Obnoviť" onAction="#obnov"/>
+        <Button fx:id="otvorBtn" text="Otvoriť účet" onAction="#otvor"/>
+    </HBox>
+    <fx:include fx:id="tabulka" source="tabulka-uctov.fxml"/>
+    <TitledPane fx:id="vklad" text="Vklad na iný účet" expanded="false">
+        <fx:include fx:id="pohyb" source="pohyb.fxml"/>
+    </TitledPane>
+    <TitledPane fx:id="urocenie" text="Hromadné úročenie" expanded="false">
+        <VBox><Button text="Pripísať úrok všetkým účtom" onAction="#pripisUroky"/></VBox>
+    </TitledPane>
+</VBox>

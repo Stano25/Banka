@@ -25,9 +25,13 @@ public final class KlientDao {
 
     private static Klient zRiadku(ResultSet rs) throws SQLException {
         String datum = rs.getString("datum_narodenia");
+        LocalDate narodenie = null;
+        if (datum != null && !datum.isBlank()) {
+            narodenie = LocalDate.parse(datum);
+        }
         return new Klient(rs.getInt("id"), rs.getString("meno"), rs.getString("priezvisko"),
                 rs.getString("email"), Rola.zKodu(rs.getString("pristupove_prava")),
-                datum == null || datum.isBlank() ? null : LocalDate.parse(datum),
+                narodenie,
                 rs.getString("adresa"), rs.getString("telefon"));
     }
 
@@ -35,7 +39,10 @@ public final class KlientDao {
         try (PreparedStatement ps = c.prepareStatement(SELECT + " WHERE k.id=?")) {
             ps.setInt(1, id);
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? Optional.of(zRiadku(rs)) : Optional.empty();
+                if (rs.next()) {
+                    return Optional.of(zRiadku(rs));
+                }
+                return Optional.empty();
             }
         }
     }
@@ -43,14 +50,29 @@ public final class KlientDao {
     public static List<Klient> zoznam(Connection c, Rola rola, String kluc, boolean zostupne) throws SQLException {
         // Názov stĺpca sa nedá viazať cez ?. Povolené sú len hodnoty z mapy.
         String stlpec = PORADIE.getOrDefault(kluc, "k.priezvisko");
-        String smer = zostupne != "vek".equals(kluc) ? "DESC" : "ASC";
-        String sql = SELECT + (rola == null ? "" : " WHERE k.pristupove_prava=?")
-                + " ORDER BY " + stlpec + " " + smer + ", k.priezvisko, k.meno, k.id";
+        // Starší klient má skorší dátum narodenia.
+        if ("vek".equals(kluc)) {
+            zostupne = !zostupne;
+        }
+        String smer = "ASC";
+        if (zostupne) {
+            smer = "DESC";
+        }
+
+        String sql = SELECT;
+        if (rola != null) {
+            sql += " WHERE k.pristupove_prava=?";
+        }
+        sql += " ORDER BY " + stlpec + " " + smer + ", k.priezvisko, k.meno, k.id";
         try (PreparedStatement ps = c.prepareStatement(sql)) {
-            if (rola != null) ps.setString(1, rola.kod());
+            if (rola != null) {
+                ps.setString(1, rola.kod());
+            }
             List<Klient> zoznam = new ArrayList<>();
             try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) zoznam.add(zRiadku(rs));
+                while (rs.next()) {
+                    zoznam.add(zRiadku(rs));
+                }
             }
             return zoznam;
         }
@@ -92,7 +114,11 @@ public final class KlientDao {
                 datum_narodenia=excluded.datum_narodenia, adresa=excluded.adresa, telefon=excluded.telefon
                 """)) {
             ps.setInt(1, id);
-            ps.setString(2, k.datumNarodenia() == null ? null : k.datumNarodenia().toString());
+            if (k.datumNarodenia() == null) {
+                ps.setNull(2, Types.VARCHAR);
+            } else {
+                ps.setString(2, k.datumNarodenia().toString());
+            }
             ps.setString(3, k.adresa());
             ps.setString(4, k.telefon());
             ps.executeUpdate();

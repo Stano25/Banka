@@ -81,7 +81,9 @@ class UcetDoMinusu(Ucet):
         return -self.limit_precerpania
 
     def sadzba(self):
-        return self.urok_v_minuse if self.zostatok < 0 else super().sadzba()
+        if self.zostatok < 0:
+            return self.urok_v_minuse
+        return super().sadzba()
 
 
 def pripis_urok(db, cislo):

@@ -31,19 +31,30 @@ public final class UcetDao {
         try (PreparedStatement ps = c.prepareStatement(SELECT + " WHERE cislo_uctu=?")) {
             ps.setString(1, cislo);
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? Optional.of(zRiadku(rs)) : Optional.empty();
+                if (rs.next()) {
+                    return Optional.of(zRiadku(rs));
+                }
+                return Optional.empty();
             }
         }
     }
 
     /** Pri null sa načítajú všetky účty. Oprávnenie kontroluje služba. */
     public static List<Ucet> zoznam(Connection c, Integer majitel) throws SQLException {
-        String sql = SELECT + (majitel == null ? "" : " WHERE id_majitela=?") + " ORDER BY cislo_uctu";
+        String sql = SELECT;
+        if (majitel != null) {
+            sql += " WHERE id_majitela=?";
+        }
+        sql += " ORDER BY cislo_uctu";
         try (PreparedStatement ps = c.prepareStatement(sql)) {
-            if (majitel != null) ps.setInt(1, majitel);
+            if (majitel != null) {
+                ps.setInt(1, majitel);
+            }
             List<Ucet> zoznam = new ArrayList<>();
             try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) zoznam.add(zRiadku(rs));
+                while (rs.next()) {
+                    zoznam.add(zRiadku(rs));
+                }
             }
             return zoznam;
         }
@@ -51,13 +62,18 @@ public final class UcetDao {
 
     /** Pri úprave sa zostatok ani číslo účtu nikdy neprepisujú údajmi z formulára. */
     public static void uloz(Connection c, Ucet u, boolean novy) throws SQLException {
-        String sql = novy ? """
-                INSERT INTO ucty (id_majitela, typ_uctu, urok, limit_precerpania, urok_v_minuse, cislo_uctu, zostatok)
-                VALUES (?,?,?,?,?,?,?)
-                """ : """
-                UPDATE ucty SET id_majitela=?, typ_uctu=?, urok=?, limit_precerpania=?, urok_v_minuse=?
-                WHERE cislo_uctu=?
-                """;
+        String sql;
+        if (novy) {
+            sql = """
+                    INSERT INTO ucty (id_majitela, typ_uctu, urok, limit_precerpania, urok_v_minuse, cislo_uctu, zostatok)
+                    VALUES (?,?,?,?,?,?,?)
+                    """;
+        } else {
+            sql = """
+                    UPDATE ucty SET id_majitela=?, typ_uctu=?, urok=?, limit_precerpania=?, urok_v_minuse=?
+                    WHERE cislo_uctu=?
+                    """;
+        }
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setInt(1, u.idMajitela());
             ps.setString(2, u.typ().name());
@@ -65,7 +81,9 @@ public final class UcetDao {
             ps.setBigDecimal(4, u.limitPrecerpania());
             ps.setBigDecimal(5, u.urokVMinuse());
             ps.setString(6, u.cisloUctu());
-            if (novy) ps.setBigDecimal(7, u.zostatok());
+            if (novy) {
+                ps.setBigDecimal(7, u.zostatok());
+            }
             ps.executeUpdate();
         }
     }
@@ -97,14 +115,18 @@ public final class UcetDao {
     /** Formát SK + 14 číslic. Ak je najvyššie číslo obsadené, hľadáme prvú medzeru. */
     public static String dalsieCislo(Connection c) throws SQLException {
         String vzor = "SK" + "[0-9]".repeat(14);
-        String posledne;
+        String posledne = null;
         try (PreparedStatement ps = c.prepareStatement("SELECT MAX(cislo_uctu) FROM ucty WHERE cislo_uctu GLOB ?")) {
             ps.setString(1, vzor);
             try (ResultSet rs = ps.executeQuery()) {
-                posledne = rs.next() ? rs.getString(1) : null;
+                if (rs.next()) {
+                    posledne = rs.getString(1);
+                }
             }
         }
-        if (posledne == null) return "SK10000000000001";
+        if (posledne == null) {
+            return "SK10000000000001";
+        }
         if (!posledne.equals("SK99999999999999")) {
             return String.format(Locale.ROOT, "SK%014d", Long.parseLong(posledne.substring(2)) + 1);
         }
@@ -115,11 +137,18 @@ public final class UcetDao {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     long hodnota = Long.parseLong(rs.getString(1).substring(2));
-                    if (hodnota > kandidat) break;
-                    if (hodnota == kandidat) kandidat++;
+                    if (hodnota > kandidat) {
+                        break;
+                    }
+                    if (hodnota == kandidat) {
+                        kandidat++;
+                    }
                 }
             }
         }
-        return kandidat < 100_000_000_000_000L ? String.format(Locale.ROOT, "SK%014d", kandidat) : "";
+        if (kandidat >= 100_000_000_000_000L) {
+            return "";
+        }
+        return String.format(Locale.ROOT, "SK%014d", kandidat);
     }
 }

@@ -1,17 +1,29 @@
 {% extends "base.html" %}
 {% from "prvky.html" import ochrana with context %}
-{% block title %}{{ 'Úprava klienta' if klient else 'Nový klient' }}{% endblock %}
+{% if klient %}
+  {% set nadpis = 'Úprava klienta' %}
+  {% set tlacidlo = 'Uložiť zmeny' %}
+  {% set datum = klient.datum_narodenia or '' %}
+{% else %}
+  {% set nadpis = 'Nový klient' %}
+  {% set tlacidlo = 'Pridať klienta' %}
+  {% set datum = '' %}
+{% endif %}
+{% block title %}{{ nadpis }}{% endblock %}
 {% block content %}
   {% if klient %}
     <a class="back" href="{{ url_for('detail_klienta', id=klient.id) }}">← Detail klienta</a>
   {% else %}
     <a class="back" href="{{ url_for('klienti') }}">← Klienti banky</a>
   {% endif %}
-  <h1>{{ 'Úprava klienta' if klient else 'Nový klient' }}</h1>
+  <h1>{{ nadpis }}</h1>
   <form class="fields panel form-page" method="post">{{ ochrana() }}
     {% set povinne = [('meno', 'Meno', 'text'), ('priezvisko', 'Priezvisko', 'text'), ('email', 'E-mail', 'email')] %}
     {% for kod, nazov, typ in povinne %}
-      {% set hodnota = klient|attr(kod) if klient else '' %}
+      {% set hodnota = '' %}
+      {% if klient %}
+        {% set hodnota = klient|attr(kod) or '' %}
+      {% endif %}
       <label>{{ nazov }}<input type="{{ typ }}" name="{{ kod }}" value="{{ request.form.get(kod, hodnota) }}" required></label>
     {% endfor %}
     {% if not klient %}
@@ -19,14 +31,17 @@
       <label>Rola<select name="rola">{% for kod,nazov in roly.items() %}<option value="{{ kod }}" {% if request.form.get('rola') == kod %}selected{% endif %}>{{ nazov }}</option>{% endfor %}</select></label>
     {% endif %}
     <label>Dátum narodenia (voliteľné)
-      <input type="date" name="datum" value="{{ request.form.get('datum', klient.datum_narodenia or '' if klient else '') }}">
+      <input type="date" name="datum" value="{{ request.form.get('datum', datum) }}">
     </label>
     {% for kod, nazov, typ in [('adresa', 'Adresa', 'text'), ('telefon', 'Telefón', 'tel')] %}
-      {% set hodnota = (klient|attr(kod) or '') if klient else '' %}
+      {% set hodnota = '' %}
+      {% if klient %}
+        {% set hodnota = klient|attr(kod) or '' %}
+      {% endif %}
       <label>{{ nazov }} (voliteľné)<input type="{{ typ }}" name="{{ kod }}" value="{{ request.form.get(kod, hodnota) }}"></label>
     {% endfor %}
     <div class="actions">
-      <button type="submit">{{ 'Uložiť zmeny' if klient else 'Pridať klienta' }}</button>
+      <button type="submit">{{ tlacidlo }}</button>
       {% if klient %}
         <a class="button secondary" href="{{ url_for('detail_klienta', id=klient.id) }}">Zrušiť</a>
       {% endif %}

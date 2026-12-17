@@ -17,7 +17,9 @@ public enum Rola {
 
     public static Rola zKodu(String kod) {
         for (Rola r : values()) {
-            if (r.kod.equalsIgnoreCase(kod.trim())) return r;
+            if (r.kod.equalsIgnoreCase(kod.trim())) {
+                return r;
+            }
         }
         throw new IllegalArgumentException("Neplatná rola: " + kod);
     }

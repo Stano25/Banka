@@ -8,11 +8,18 @@
     <a class="button" href="{{ url_for('uprav_klienta', id=k.id) }}">Upraviť klienta</a>
   </div>
   <dl class="profile">
-    {% for nazov, hodnota in [('ID',k.id), ('Rola',roly[k.rola]), ('E-mail',k.email),
-       ('Dátum narodenia', k.datum_narodenia.strftime('%d.%m.%Y') if k.datum_narodenia else '—'),
-       ('Vek',k.vek() if k.datum_narodenia else '—'), ('Adresa', k.adresa or '—'), ('Telefón', k.telefon or '—')] %}
-      <div><dt>{{ nazov }}</dt><dd>{{ hodnota }}</dd></div>
-    {% endfor %}
+    <div><dt>ID</dt><dd>{{ k.id }}</dd></div>
+    <div><dt>Rola</dt><dd>{{ roly[k.rola] }}</dd></div>
+    <div><dt>E-mail</dt><dd>{{ k.email }}</dd></div>
+    {% if k.datum_narodenia %}
+      <div><dt>Dátum narodenia</dt><dd>{{ k.datum_narodenia.strftime('%d.%m.%Y') }}</dd></div>
+      <div><dt>Vek</dt><dd>{{ k.vek() }}</dd></div>
+    {% else %}
+      <div><dt>Dátum narodenia</dt><dd>—</dd></div>
+      <div><dt>Vek</dt><dd>—</dd></div>
+    {% endif %}
+    <div><dt>Adresa</dt><dd>{{ k.adresa or '—' }}</dd></div>
+    <div><dt>Telefón</dt><dd>{{ k.telefon or '—' }}</dd></div>
   </dl>
   <h2>Účty klienta</h2>{{ zoznam_uctov(ucty) }}
   {% if k.id != g.klient.id %}

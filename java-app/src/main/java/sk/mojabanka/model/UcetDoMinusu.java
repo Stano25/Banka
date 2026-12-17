@@ -18,6 +18,9 @@ public final class UcetDoMinusu extends Ucet {
     @Override public BigDecimal urokVMinuse() { return urokMinus; }
 
     @Override protected BigDecimal sadzba() {
-        return zostatok().signum() < 0 ? urokMinus : super.sadzba();
+        if (zostatok().signum() < 0) {
+            return urokMinus;
+        }
+        return super.sadzba();
     }
 }

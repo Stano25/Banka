@@ -25,18 +25,15 @@ def uloz_klienta(db, klient):
         )
         if not zapis.rowcount:
             return None
-    datum = klient.datum_narodenia
+    datum = None
+    if klient.datum_narodenia:
+        datum = klient.datum_narodenia.isoformat()
     db.execute(
         """INSERT INTO profily (id_klienta, datum_narodenia, adresa, telefon)
            VALUES (?, ?, ?, ?)
            ON CONFLICT(id_klienta) DO UPDATE SET datum_narodenia=excluded.datum_narodenia,
                adresa=excluded.adresa, telefon=excluded.telefon""",
-        (
-            id_klienta,
-            datum.isoformat() if datum else None,
-            klient.adresa,
-            klient.telefon,
-        ),
+        (id_klienta, datum, klient.adresa, klient.telefon),
     )
     return id_klienta
 

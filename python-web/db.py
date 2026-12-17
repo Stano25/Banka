@@ -61,4 +61,6 @@ def dalsie_cislo_uctu(spojenie):
             break
         if hodnota == kandidat:
             kandidat += 1
-    return f"SK{kandidat:014d}" if kandidat < 10**14 else ""
+    if kandidat >= 10**14:
+        return ""
+    return f"SK{kandidat:014d}"

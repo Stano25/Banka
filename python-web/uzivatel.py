@@ -32,9 +32,9 @@ class Klient:
 
     @classmethod
     def z_riadku(cls, r):
-        datum = (
-            date.fromisoformat(r["datum_narodenia"]) if r["datum_narodenia"] else None
-        )
+        datum = None
+        if r["datum_narodenia"]:
+            datum = date.fromisoformat(r["datum_narodenia"])
         return cls(
             r["id"],
             r["meno"],
@@ -48,13 +48,14 @@ class Klient:
 
     def vek(self):
         datum = self.datum_narodenia
-        if datum:
-            dnes = date.today()
-            return (
-                dnes.year
-                - datum.year
-                - ((dnes.month, dnes.day) < (datum.month, datum.day))
-            )
+        if datum is None:
+            return None
+
+        dnes = date.today()
+        vek = dnes.year - datum.year
+        if (dnes.month, dnes.day) < (datum.month, datum.day):
+            vek -= 1
+        return vek
 
 
 KLIENTI_SQL = """
@@ -66,7 +67,9 @@ KLIENTI_SQL = """
 
 def najdi_klienta(db, id):
     r = db.execute(KLIENTI_SQL + " WHERE k.id = ?", (id,)).fetchone()
-    return Klient.z_riadku(r) if r else None
+    if r is None:
+        return None
+    return Klient.z_riadku(r)
 
 
 def prihlas(db, email, heslo):
@@ -94,4 +97,6 @@ def prihlas(db, email, heslo):
                         r["heslo"],
                     ),
                 )
-    return r["id"] if platne else None
+    if platne:
+        return r["id"]
+    return None

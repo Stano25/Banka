@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "prvky.html" import zoznam_uctov, ochrana, pohyb with context %}
 {% block content %}
-  <div class="heading"><h1>{{ 'Bankové účty' if g.klient.rola == 'operator' else 'Moje účty' }}</h1>
+  <div class="heading"><h1>{% if g.klient.rola == 'operator' %}Bankové účty{% else %}Moje účty{% endif %}</h1>
     {% if g.klient.rola == 'operator' %}<a class="button" href="{{ url_for('novy_ucet') }}">Otvoriť účet</a>{% endif %}
   </div>
   {{ zoznam_uctov(ucty) }}

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="sk.mojabanka.ui.HlavneOknoController" prefWidth="1000" prefHeight="560">
+    <top>
+        <ToolBar fx:id="hlavicka">
+            <Button text="Účty" onAction="#domov"/>
+            <Button fx:id="klientiBtn" text="Klienti" onAction="#klienti"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="meno"/>
+            <Separator orientation="VERTICAL"/>
+            <Button text="Odhlásiť sa" onAction="#odhlas"/>
+        </ToolBar>
+    </top>
+    <center>
+        <ScrollPane fx:id="scroll" fitToWidth="true" fitToHeight="true">
+            <VBox spacing="10">
+                <padding><Insets top="12" right="12" bottom="12" left="12"/></padding>
+                <Label fx:id="sprava" wrapText="true" visible="false" managed="false"/>
+                <VBox fx:id="obsah"/>
+            </VBox>
+        </ScrollPane>
+    </center>
+</BorderPane>

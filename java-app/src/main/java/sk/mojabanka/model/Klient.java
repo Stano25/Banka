@@ -45,7 +45,10 @@ public class Klient {
     public String celeMeno() { return meno + " " + priezvisko; }
     public boolean jeOperator() { return rola == Rola.OPERATOR; }
     public Integer vek() {
-        return datumNarodenia == null ? null : Period.between(datumNarodenia, LocalDate.now()).getYears();
+        if (datumNarodenia == null) {
+            return null;
+        }
+        return Period.between(datumNarodenia, LocalDate.now()).getYears();
     }
     @Override public String toString() { return celeMeno() + " (" + email + ")"; }
 }

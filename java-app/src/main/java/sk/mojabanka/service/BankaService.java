@@ -81,14 +81,20 @@ public final class BankaService {
 
     private static boolean kod(SQLException e, SQLiteErrorCode... kody) {
         if (e instanceof SQLiteException se) {
-            for (SQLiteErrorCode k : kody) if (se.getResultCode() == k) return true;
+            for (SQLiteErrorCode kod : kody) {
+                if (se.getResultCode() == kod) {
+                    return true;
+                }
+            }
         }
         return false;
     }
 
     /** Zaeviduje pokyn; vráti false, ak už bol vykonaný. */
     private static boolean novyPokyn(Connection c, String token) throws SQLException {
-        if (token == null || !token.matches("[0-9a-f]{32}")) throw new BankaException("Neplatný pokyn.");
+        if (token == null || !token.matches("[0-9a-f]{32}")) {
+            throw new BankaException("Neplatný pokyn.");
+        }
         try (PreparedStatement ps = c.prepareStatement(
                 "INSERT INTO vykonane_pokyny VALUES (?) ON CONFLICT DO NOTHING")) {
             ps.setString(1, token);
@@ -97,8 +103,8 @@ public final class BankaService {
     }
 
     /** Číslo s najviac dvoma desatinnými miestami (čiarka alebo bodka), ako vo webe. */
-    public static BigDecimal cislo(String text) {
-        String h = text == null ? "" : text.strip().replace(',', '.');
+    public static BigDecimal cislo(String vstup) {
+        String h = text(vstup).replace(',', '.');
         if (!CISLO.matcher(h).matches()) {
             throw new BankaException("Zadajte číslo s najviac dvoma desatinnými miestami.");
         }
@@ -107,20 +113,26 @@ public final class BankaService {
 
     // Obrazovka môže zostať otvorená aj po zmazaní používateľa cez web.
     private static Klient aktualny(Connection c, Klient k) throws SQLException {
-        if (k == null) throw new BankaException("Najprv sa prihláste.");
+        if (k == null) {
+            throw new BankaException("Najprv sa prihláste.");
+        }
         return KlientDao.najdi(c, k.id()).filter(osoba -> osoba.rola() == k.rola())
                 .orElseThrow(() -> new BankaException("Prihlásenie už neplatí. Prihláste sa znova."));
     }
 
     private static void operator(Connection c, Klient k) throws SQLException {
-        if (!aktualny(c, k).jeOperator()) throw new BankaException("Túto akciu môže vykonať iba operátor banky.");
+        if (!aktualny(c, k).jeOperator()) {
+            throw new BankaException("Túto akciu môže vykonať iba operátor banky.");
+        }
     }
 
     // ------------------------------------------------------------------ prihlásenie
 
     /** Vráti prihláseného klienta alebo prázdne Optional pri nesprávnom e-maile/hesle. */
     public Optional<Klient> prihlas(String email, String heslo) {
-        if (email == null || heslo == null || heslo.isEmpty()) return Optional.empty();
+        if (email == null || heslo == null || heslo.isEmpty()) {
+            return Optional.empty();
+        }
         return citaj(c -> {
             int id;
             String ulozene;
@@ -128,7 +140,9 @@ public final class BankaService {
                     "SELECT id, heslo FROM klienti WHERE email = ? COLLATE NOCASE")) {
                 ps.setString(1, email.strip().toLowerCase(Locale.ROOT));
                 try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) return Optional.<Klient>empty();
+                    if (!rs.next()) {
+                        return Optional.<Klient>empty();
+                    }
                     id = rs.getInt("id");
                     ulozene = rs.getString("heslo");
                 }
@@ -151,14 +165,23 @@ public final class BankaService {
                     }
                 }
             }
-            return platne ? KlientDao.najdi(c, id) : Optional.<Klient>empty();
+            if (platne) {
+                return KlientDao.najdi(c, id);
+            }
+            return Optional.empty();
         });
     }
 
     // Účty a pohyby
 
     public List<Ucet> ucty(Klient k) {
-        return citaj(c -> UcetDao.zoznam(c, aktualny(c, k).jeOperator() ? null : k.id()));
+        return citaj(c -> {
+            Klient klient = aktualny(c, k);
+            if (klient.jeOperator()) {
+                return UcetDao.zoznam(c, null);
+            }
+            return UcetDao.zoznam(c, klient.id());
+        });
     }
 
     public List<Ucet> uctyKlienta(Klient k, int id) {
@@ -180,9 +203,13 @@ public final class BankaService {
 
     /** Verejný vklad nevracia informácie o majiteľovi ani zostatku. */
     public boolean vklad(String cislo, BigDecimal suma, String pokyn) {
-        if (cislo == null || cislo.isBlank()) throw new BankaException("Zadajte číslo účtu.");
+        if (cislo == null || cislo.isBlank()) {
+            throw new BankaException("Zadajte číslo účtu.");
+        }
         return transakcia(c -> {
-            if (!novyPokyn(c, pokyn)) return false;
+            if (!novyPokyn(c, pokyn)) {
+                return false;
+            }
             Ucet u = UcetDao.najdi(c, cislo.strip())
                     .orElseThrow(() -> new BankaException("Účet s týmto číslom neexistuje."));
             u.vklad(suma);
@@ -192,9 +219,13 @@ public final class BankaService {
     }
 
     public boolean vyber(Klient k, String cislo, BigDecimal suma, String pokyn) {
-        if (k == null || k.jeOperator()) throw new BankaException("Výber môže vykonať iba majiteľ účtu.");
+        if (k == null || k.jeOperator()) {
+            throw new BankaException("Výber môže vykonať iba majiteľ účtu.");
+        }
         return transakcia(c -> {
-            if (!novyPokyn(c, pokyn)) return false;
+            if (!novyPokyn(c, pokyn)) {
+                return false;
+            }
             Ucet u = pristupnyUcet(c, k, cislo);
             u.vyber(k, suma);
             UcetDao.zapisPohyb(c, u, "výber");
@@ -206,8 +237,15 @@ public final class BankaService {
     public boolean urok(Klient k, String cislo, String pokyn) {
         return transakcia(c -> {
             operator(c, k);
-            if (!novyPokyn(c, pokyn)) return false;
-            List<Ucet> ucty = cislo == null ? UcetDao.zoznam(c, null) : List.of(pristupnyUcet(c, k, cislo));
+            if (!novyPokyn(c, pokyn)) {
+                return false;
+            }
+            List<Ucet> ucty;
+            if (cislo == null) {
+                ucty = UcetDao.zoznam(c, null);
+            } else {
+                ucty = List.of(pristupnyUcet(c, k, cislo));
+            }
             for (Ucet u : ucty) {
                 u.zapocitajUrok();
                 UcetDao.zapisPohyb(c, u, "úrok");
@@ -222,7 +260,9 @@ public final class BankaService {
             if (!cislo.equals(text(potvrdenie))) {
                 throw new BankaException("Na potvrdenie zadajte číslo rušeného účtu.");
             }
-            if (!UcetDao.zrus(c, cislo)) throw new BankaException("Účet sa nenašiel.");
+            if (!UcetDao.zrus(c, cislo)) {
+                throw new BankaException("Účet sa nenašiel.");
+            }
             return null;
         });
     }
@@ -236,13 +276,17 @@ public final class BankaService {
 
     public String otvorUcet(Klient k, NovyUcet n) {
         String cislo = text(n.cisloUctu());
-        if (!CISLO_UCTU.matcher(cislo).matches()) throw new BankaException("Skontrolujte číslo účtu.");
+        if (!CISLO_UCTU.matcher(cislo).matches()) {
+            throw new BankaException("Skontrolujte číslo účtu.");
+        }
         return transakcia(c -> {
             operator(c, k);
             try {
                 ulozUcet(c, cislo, n, null);
             } catch (SQLException e) {
-                if (kod(e, SQLiteErrorCode.SQLITE_CONSTRAINT_PRIMARYKEY)) throw new CisloObsadeneException();
+                if (kod(e, SQLiteErrorCode.SQLITE_CONSTRAINT_PRIMARYKEY)) {
+                    throw new CisloObsadeneException();
+                }
                 throw e;
             }
             return cislo;
@@ -264,11 +308,23 @@ public final class BankaService {
         if (vlastnik.jeOperator() && (povodny == null || povodny.idMajitela() != vlastnik.id())) {
             throw new BankaException("Vyberte majiteľa účtu.");
         }
-        if (n.typ() == null) throw new BankaException("Vyberte typ účtu.");
+        if (n.typ() == null) {
+            throw new BankaException("Vyberte typ účtu.");
+        }
         boolean minus = n.typ() == TypUctu.MINUS;
-        BigDecimal limit = minus ? cislo(n.limit()) : BigDecimal.ZERO;
-        BigDecimal urokMinus = minus ? cislo(n.urokVMinuse()) : BigDecimal.ZERO;
-        BigDecimal suma = povodny == null ? cislo(n.zostatok()) : povodny.zostatok();
+        BigDecimal limit = BigDecimal.ZERO;
+        BigDecimal urokMinus = BigDecimal.ZERO;
+        if (minus) {
+            limit = cislo(n.limit());
+            urokMinus = cislo(n.urokVMinuse());
+        }
+
+        BigDecimal suma;
+        if (povodny == null) {
+            suma = cislo(n.zostatok());
+        } else {
+            suma = povodny.zostatok();
+        }
         BigDecimal urok = cislo(n.urok());
         if (limit.signum() < 0 || urok.signum() < 0 || urokMinus.signum() < 0) {
             throw new BankaException("Úrok a limit prečerpania musia byť nezáporné.");
@@ -306,7 +362,12 @@ public final class BankaService {
         return klienti(k, Rola.MAJITEL, "priezvisko", false);
     }
 
-    private static String text(String s) { return s == null ? "" : s.strip(); }
+    private static String text(String s) {
+        if (s == null) {
+            return "";
+        }
+        return s.strip();
+    }
 
     public record UdajeKlienta(String meno, String priezvisko, String email,
                               String datum, String adresa, String telefon) { }
@@ -333,8 +394,12 @@ public final class BankaService {
     }
 
     public int pridajKlienta(Klient k, UdajeKlienta n, Rola rola, String heslo) {
-        if (k == null || !k.jeOperator()) throw new BankaException("Klienta môže pridať len operátor.");
-        if (rola == null || heslo == null || heslo.isEmpty()) throw new BankaException("Vyplňte heslo a rolu.");
+        if (k == null || !k.jeOperator()) {
+            throw new BankaException("Klienta môže pridať len operátor.");
+        }
+        if (rola == null || heslo == null || heslo.isEmpty()) {
+            throw new BankaException("Vyplňte heslo a rolu.");
+        }
         Klient novy = overKlienta(0, n, rola);
         novy.setHeslo(heslo);  // Pomalý výpočet pred uzamknutím databázy.
         return transakcia(c -> {
@@ -358,7 +423,9 @@ public final class BankaService {
     public void zmazKlienta(Klient k, int id, String potvrdenie) {
         transakcia(c -> {
             operator(c, k);
-            if (id == k.id()) throw new BankaException("Nemôžete zmazať vlastné prihlásenie.");
+            if (id == k.id()) {
+                throw new BankaException("Nemôžete zmazať vlastné prihlásenie.");
+            }
             if (!vyzadujKlienta(c, id).email().equals(text(potvrdenie))) {
                 throw new BankaException("Na potvrdenie zadajte e-mail klienta.");
             }

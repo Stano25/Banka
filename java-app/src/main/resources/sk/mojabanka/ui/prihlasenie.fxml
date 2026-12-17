@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<GridPane hgap="12" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="sk.mojabanka.ui.PrihlasenieController">
+    <columnConstraints>
+        <ColumnConstraints percentWidth="50"/>
+        <ColumnConstraints percentWidth="50"/>
+    </columnConstraints>
+    <TitledPane text="Prihlásenie do banky" collapsible="false">
+        <GridPane hgap="12" vgap="8">
+            <Label text="E-mail" GridPane.rowIndex="0"/>
+            <TextField fx:id="email" onAction="#prejdiNaHeslo" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+            <Label text="Heslo" GridPane.rowIndex="1"/>
+            <PasswordField fx:id="heslo" onAction="#prihlas" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+            <Button fx:id="prihlasBtn" text="Prihlásiť sa" onAction="#prihlas" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+        </GridPane>
+    </TitledPane>
+    <TitledPane text="Vklad bez prihlásenia" collapsible="false" GridPane.columnIndex="1">
+        <fx:include fx:id="pohyb" source="pohyb.fxml"/>
+    </TitledPane>
+</GridPane>

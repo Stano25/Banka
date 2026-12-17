@@ -21,7 +21,7 @@
         {% endif %}
       </dl>
     </section>
-    <section class="panel"><h2>{{ 'Vklad na účet' if g.klient.rola == 'operator' else 'Vklad a výber' }}</h2>
+    <section class="panel"><h2>{% if g.klient.rola == 'operator' %}Vklad na účet{% else %}Vklad a výber{% endif %}</h2>
       {{ pohyb(u.cislo_uctu, g.klient.rola == 'majitel') }}
       {% if g.klient.rola == 'operator' %}
         <details><summary>Úročenie účtu</summary>

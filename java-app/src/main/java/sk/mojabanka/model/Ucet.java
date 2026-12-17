@@ -21,7 +21,9 @@ public class Ucet {
 
     public static Ucet vytvor(String cislo, int id, TypUctu typ, BigDecimal suma, BigDecimal urok,
                               BigDecimal limit, BigDecimal urokMinus, String meno) {
-        if (typ == TypUctu.MINUS) return new UcetDoMinusu(cislo, id, suma, urok, limit, urokMinus, meno);
+        if (typ == TypUctu.MINUS) {
+            return new UcetDoMinusu(cislo, id, suma, urok, limit, urokMinus, meno);
+        }
         return new Ucet(cislo, id, suma, urok, meno);
     }
 
@@ -37,15 +39,19 @@ public class Ucet {
     protected BigDecimal sadzba() { return urok; }
 
     private void overSumu(BigDecimal suma) {
-        if (suma == null || suma.signum() <= 0) throw new BankaException("Suma musí byť väčšia ako nula.");
-        if (suma.scale() > 2 || suma.precision() - suma.scale() > 10)
+        if (suma == null || suma.signum() <= 0) {
+            throw new BankaException("Suma musí byť väčšia ako nula.");
+        }
+        if (suma.scale() > 2 || suma.precision() - suma.scale() > 10) {
             throw new BankaException("Skontrolujte veľkosť sumy a počet desatinných miest.");
+        }
     }
 
     private void nastavZostatok(BigDecimal suma) {
         BigDecimal centy = suma.setScale(2, RoundingMode.HALF_UP);
-        if (centy.abs().compareTo(BigDecimal.TEN.pow(13)) >= 0)
+        if (centy.abs().compareTo(BigDecimal.TEN.pow(13)) >= 0) {
             throw new BankaException("Výsledný zostatok je mimo podporovaného rozsahu.");
+        }
         zostatok = centy;
     }
 
@@ -55,12 +61,14 @@ public class Ucet {
     }
 
     public void vyber(Klient klient, BigDecimal suma) {
-        if (klient == null || klient.jeOperator() || klient.id() != idMajitela)
+        if (klient == null || klient.jeOperator() || klient.id() != idMajitela) {
             throw new BankaException("Výber môže vykonať iba majiteľ účtu.");
+        }
         overSumu(suma);
         BigDecimal novy = zostatok.subtract(suma);
-        if (novy.compareTo(limitPrecerpania().negate()) < 0)
+        if (novy.compareTo(limitPrecerpania().negate()) < 0) {
             throw new BankaException("Na účte nie je dostatok disponibilných prostriedkov.");
+        }
         nastavZostatok(novy);
     }
 

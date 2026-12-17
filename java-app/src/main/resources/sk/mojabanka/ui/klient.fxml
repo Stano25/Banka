@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox spacing="10" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="sk.mojabanka.ui.KlientController">
+    <HBox alignment="CENTER_LEFT" spacing="8">
+        <Label fx:id="nadpis" text="Detail klienta" style="-fx-font-size: 16px; -fx-font-weight: bold;"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button text="Späť na zoznam klientov" onAction="#spat"/>
+        <Button text="Upraviť klienta" onAction="#uprav"/>
+    </HBox>
+    <TitledPane text="Údaje klienta" collapsible="false">
+        <GridPane hgap="12" vgap="8">
+            <Label text="ID" GridPane.rowIndex="0"/>
+            <Label fx:id="id" wrapText="true" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+            <Label text="Rola" GridPane.rowIndex="1"/>
+            <Label fx:id="rola" wrapText="true" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+            <Label text="E-mail" GridPane.rowIndex="2"/>
+            <Label fx:id="email" wrapText="true" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+            <Label text="Dátum narodenia" GridPane.rowIndex="3"/>
+            <Label fx:id="datum" wrapText="true" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="3"/>
+            <Label text="Vek" GridPane.rowIndex="4"/>
+            <Label fx:id="vek" wrapText="true" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="4"/>
+            <Label text="Adresa" GridPane.rowIndex="5"/>
+            <Label fx:id="adresa" wrapText="true" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="5"/>
+            <Label text="Telefón" GridPane.rowIndex="6"/>
+            <Label fx:id="telefon" wrapText="true" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="6"/>
+        </GridPane>
+    </TitledPane>
+    <TitledPane text="Účty klienta" collapsible="false">
+        <fx:include fx:id="tabulka" source="tabulka-uctov.fxml"/>
+    </TitledPane>
+    <TitledPane fx:id="mazanie" text="Zmazať klienta a jeho účty" expanded="false">
+        <VBox spacing="8">
+            <Label text="Na potvrdenie zopakujte e-mail klienta"/>
+            <TextField fx:id="potvrdenie"/>
+            <Button text="Zmazať klienta" onAction="#zmaz"/>
+        </VBox>
+    </TitledPane>
+</VBox>

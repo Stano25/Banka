@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox spacing="10" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="sk.mojabanka.ui.NovyKlientController">
+    <Button fx:id="spatBtn" text="Späť na zoznam klientov" onAction="#spat"/>
+    <TitledPane fx:id="panel" text="Nový klient" collapsible="false" maxWidth="520">
+        <GridPane hgap="12" vgap="8">
+            <Label text="Meno" GridPane.rowIndex="0"/>
+            <TextField fx:id="meno" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+            <Label text="Priezvisko" GridPane.rowIndex="1"/>
+            <TextField fx:id="priezvisko" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+            <Label text="E-mail" GridPane.rowIndex="2"/>
+            <TextField fx:id="email" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+            <Label fx:id="hesloPopis" text="Heslo" GridPane.rowIndex="3"/>
+            <PasswordField fx:id="heslo" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="3"/>
+            <Label fx:id="rolaPopis" text="Rola" GridPane.rowIndex="4"/>
+            <ComboBox fx:id="rola" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="4"/>
+            <Label text="Dátum narodenia (voliteľné)" GridPane.rowIndex="5"/>
+            <DatePicker fx:id="datum" promptText="dd.mm.rrrr" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="5"/>
+            <Label text="Adresa (voliteľné)" GridPane.rowIndex="6"/>
+            <TextField fx:id="adresa" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="6"/>
+            <Label text="Telefón (voliteľné)" GridPane.rowIndex="7"/>
+            <TextField fx:id="telefon" maxWidth="1.7976931348623157E308" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="7"/>
+            <Button fx:id="ulozBtn" text="Pridať klienta" onAction="#uloz" GridPane.columnIndex="1" GridPane.rowIndex="8"/>
+        </GridPane>
+    </TitledPane>
+</VBox>

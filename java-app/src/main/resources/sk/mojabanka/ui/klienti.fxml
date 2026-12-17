@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox spacing="10" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="sk.mojabanka.ui.KlientiController">
+    <HBox alignment="CENTER_LEFT" spacing="8">
+        <Label fx:id="nadpis" text="Klienti banky" style="-fx-font-size: 16px; -fx-font-weight: bold;"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Label fx:id="pocet"/>
+        <Button text="Pridať klienta" onAction="#pridaj"/>
+    </HBox>
+    <HBox alignment="CENTER_LEFT" spacing="12">
+        <ComboBox fx:id="filter" prefWidth="165"/>
+        <TextField fx:id="hladat" promptText="Meno, e-mail alebo telefón" prefColumnCount="18"/>
+        <Button text="Obnoviť" onAction="#obnov"/>
+    </HBox>
+    <TableView fx:id="klienti" fixedCellSize="32">
+        <columns>
+            <TableColumn fx:id="id" text="ID" prefWidth="40"/>
+            <TableColumn fx:id="meno" text="Meno" prefWidth="85"/>
+            <TableColumn fx:id="priezvisko" text="Priezvisko" prefWidth="105"/>
+            <TableColumn fx:id="email" text="E-mail" prefWidth="180"/>
+            <TableColumn fx:id="rola" text="Rola" prefWidth="90"/>
+            <TableColumn fx:id="vek" text="Vek" prefWidth="50"/>
+            <TableColumn fx:id="datum" text="Dátum narodenia" prefWidth="155" sortable="false"/>
+            <TableColumn fx:id="adresa" text="Adresa" prefWidth="145" sortable="false"/>
+            <TableColumn fx:id="telefon" text="Telefón" prefWidth="138" sortable="false"/>
+        </columns>
+        <placeholder><Label text="Žiadni klienti."/></placeholder>
+    </TableView>
+</VBox>

@@ -52,7 +52,9 @@ def otvor_spojenie():
     ):
         abort(400)
     g.db = get_connection()
-    g.klient = najdi_klienta(g.db, session["id"]) if "id" in session else None
+    g.klient = None
+    if "id" in session:
+        g.klient = najdi_klienta(g.db, session["id"])
 
 
 @app.errorhandler(sqlite3.OperationalError)
@@ -218,22 +220,33 @@ def klienti(rola=None):
     if kluc not in poradie:
         kluc = "priezvisko"
     desc = request.args.get("smer") == "desc"
-    smer = "DESC" if desc != (kluc == "vek") else "ASC"
-    sql = KLIENTI_SQL + (" WHERE k.pristupove_prava=?" if rola else "")
-    riadky = g.db.execute(
-        sql + f" ORDER BY {poradie[kluc]} {smer}, k.priezvisko, k.meno, k.id",
-        (rola,) if rola else (),
-    )
+    zostupne = desc
+    if kluc == "vek":
+        # Starší klient má skorší dátum narodenia.
+        zostupne = not desc
+
+    smer = "ASC"
+    if zostupne:
+        smer = "DESC"
+
+    sql = KLIENTI_SQL
+    parametre = ()
+    if rola:
+        sql += " WHERE k.pristupove_prava=?"
+        parametre = (rola,)
+    sql += f" ORDER BY {poradie[kluc]} {smer}, k.priezvisko, k.meno, k.id"
+
     hladat = request.args.get("hladat", "").strip()
-    zoznam = [Klient.z_riadku(r) for r in riadky]
-    if hladat:
-        # SQLite NOCASE má obmedzenú podporu diakritiky.
-        zoznam = [
-            k
-            for k in zoznam
-            if hladat.casefold()
-            in f"{k.meno} {k.priezvisko} {k.email} {k.telefon or ''}".casefold()
-        ]
+    hladany_text = hladat.casefold()
+    zoznam = []
+    for riadok in g.db.execute(sql, parametre):
+        klient = Klient.z_riadku(riadok)
+        if hladat:
+            telefon = klient.telefon or ""
+            text = f"{klient.meno} {klient.priezvisko} {klient.email} {telefon}"
+            if hladany_text not in text.casefold():
+                continue
+        zoznam.append(klient)
     return render_template(
         "uzivatelia.html",
         klienti=zoznam,
@@ -265,6 +278,7 @@ def udaje_klienta():
     if not (meno and priezvisko and re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email)):
         raise ValueError("Skontrolujte meno, priezvisko a e-mail.")
     datum = formular("datum")
+    narodenie = None
     if datum:
         try:
             narodenie = date.fromisoformat(datum)
@@ -273,7 +287,7 @@ def udaje_klienta():
         if datum != narodenie.isoformat() or narodenie > date.today():
             raise ValueError("Skontrolujte dátum narodenia.")
     return (meno, priezvisko, email), (
-        datum or None,
+        narodenie,
         formular("adresa"),
         formular("telefon"),
     )
@@ -285,27 +299,21 @@ def udaje_klienta():
 )
 @len_operator
 def novy_klient(id=None):
-    klient = najdi_klienta(g.db, id) if id is not None else None
-    if id is not None and klient is None:
-        abort(404)
+    klient = None
+    if id is not None:
+        klient = najdi_klienta(g.db, id)
+        if klient is None:
+            abort(404)
     if request.method == "POST":
         try:
-            osoba, profil = udaje_klienta()
+            (meno, priezvisko, email), (datum, adresa, telefon) = udaje_klienta()
             if klient is None:
                 heslo, rola = request.form.get("heslo", ""), formular("rola")
                 if not heslo or rola not in ROLY:
                     raise ValueError("Vyplňte heslo a vyberte rolu.")
             else:
                 rola = klient.rola
-            datum, adresa, telefon = profil
-            osoba = Klient(
-                id,
-                *osoba,
-                rola,
-                date.fromisoformat(datum) if datum else None,
-                adresa,
-                telefon,
-            )
+            osoba = Klient(id, meno, priezvisko, email, rola, datum, adresa, telefon)
             if klient is None:
                 osoba.nastav_heslo(heslo)
             with g.db:
@@ -313,7 +321,10 @@ def novy_klient(id=None):
                 id = uloz_klienta(g.db, osoba)
                 if id is None:
                     abort(404)
-            flash("Údaje klienta boli uložené." if klient else "Klient bol pridaný.")
+            if klient is None:
+                flash("Klient bol pridaný.")
+            else:
+                flash("Údaje klienta boli uložené.")
             return redirect(url_for("detail_klienta", id=id))
         except sqlite3.IntegrityError:
             flash("Tento e-mail už používa iný klient.", "chyba")
@@ -345,18 +356,24 @@ def nastavenia_uctu(povodny_ucet=None):
     if typ not in TYPY:
         raise ValueError("Vyberte typ účtu.")
     vlastnik = najdi_klienta(g.db, majitel)
-    povodny_majitel = povodny_ucet["id_majitela"] if povodny_ucet else None
+    povodny_majitel = None
+    povodny_urok = None
+    povodny_limit = None
+    povodny_urok_minus = None
+    if povodny_ucet:
+        povodny_majitel = povodny_ucet["id_majitela"]
+        povodny_urok = povodny_ucet["urok"]
+        povodny_limit = povodny_ucet["limit_precerpania"]
+        povodny_urok_minus = povodny_ucet["urok_v_minuse"]
+
     if not vlastnik or (vlastnik.rola != "majitel" and vlastnik.id != povodny_majitel):
         raise ValueError("Vyberte majiteľa účtu.")
-    urok = cislo("urok", povodny_ucet["urok"] if povodny_ucet else None)
-    limit = urok_minus = Decimal(0)
+    urok = cislo("urok", povodny_urok)
+    limit = Decimal(0)
+    urok_minus = Decimal(0)
     if typ == "MINUS":
-        limit = cislo(
-            "limit", povodny_ucet["limit_precerpania"] if povodny_ucet else None
-        )
-        urok_minus = cislo(
-            "urok_minus", povodny_ucet["urok_v_minuse"] if povodny_ucet else None
-        )
+        limit = cislo("limit", povodny_limit)
+        urok_minus = cislo("urok_minus", povodny_urok_minus)
     if min(limit, urok, urok_minus) < 0:
         raise ValueError("Úrok a limit prečerpania musia byť nezáporné.")
     return vlastnik.id, typ, urok, limit, urok_minus
@@ -459,9 +476,9 @@ def urok():
                 flash("Tento pokyn už bol spracovaný.")
     except ValueError as chyba:
         flash(str(chyba), "chyba")
-    return redirect(
-        url_for("detail_uctu", cislo_uctu=ucet) if ucet else url_for("index")
-    )
+    if ucet:
+        return redirect(url_for("detail_uctu", cislo_uctu=ucet))
+    return redirect(url_for("index"))
 
 
 @app.post("/ucet/<cislo_uctu>/zrusenie")

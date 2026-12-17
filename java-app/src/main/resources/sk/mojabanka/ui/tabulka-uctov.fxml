@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<TableView fx:id="ucty" fixedCellSize="32" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="sk.mojabanka.ui.TabulkaUctovController">
+    <columns>
+        <TableColumn fx:id="cislo" text="Číslo účtu" minWidth="170" prefWidth="220"/>
+        <TableColumn fx:id="majitel" text="Majiteľ" prefWidth="210"/>
+        <TableColumn fx:id="typ" text="Typ účtu" prefWidth="210"/>
+        <TableColumn fx:id="zostatok" text="Zostatok" prefWidth="180"/>
+    </columns>
+    <placeholder><Label text="Žiadne otvorené účty."/></placeholder>
+</TableView>

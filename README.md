@@ -1,122 +1,125 @@
 # Moja banka
 
-Školský projekt má dve aplikácie nad jednou databázou SQLite. Web používa Python a Flask, desktop Javu a JavaFX. Môžeš spustiť iba jednu z nich alebo obe naraz. MySQL ani XAMPP nepotrebuješ.
+Web vo Flasku a desktop v JavaFX používajú rovnaký súbor SQLite. Každú aplikáciu môžeme spustiť aj samostatne.
 
-## Rýchly štart
+## Rýchle príkazy
 
-Príkazy začínajú v koreňovom priečinku `Banka`. Ak chceš spustiť obe aplikácie, otvor dva terminály. Na prvé stiahnutie závislostí potrebuješ internet.
+Všetky príkazy spúšťame z **hlavného priečinka**, kde sú vedľa seba `python-web`, `java-app` a `sql-database`. Na NixOS najprv v každom termináli spustíme `nix-shell`. Pri prvom spustení treba [pripraviť Python](#príprava).
 
-| Časť | Čo potrebuješ |
-| --- | --- |
-| Web | Python 3.11 alebo novší s modulmi `venv` a `pip` |
-| Desktop | JDK 21, Maven 3.9 a grafické prostredie. Na Linuxe aj GTK 3 a X11 alebo XWayland. |
-| Dáta | Právo zapisovať do priečinka `sql-database`. Ovládače SQLite sú súčasťou Pythonu a závislostí Mavenu. |
-
-### NixOS
-
-V každom termináli najprv spusti nasledujúci príkaz. Súbor `shell.nix` pripraví JDK, Maven, Python a knižnice JavaFX. Potom použi príkazy pre Linux uvedené nižšie.
-
-```bash
-nix-shell
-```
-
-Ak Nix nenájde `<nixpkgs>`, môžeš vybrať konkrétny kanál príkazom `nix-shell -I nixpkgs=https://nixos.org/channels/nixos-26.05/nixexprs.tar.xz`.
-
-### Web na Linuxe a macOS
-
-```bash
-cd python-web
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python app.py
-```
-
-### Web na Windows v PowerShelli
-
-```powershell
-cd python-web
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe app.py
-```
-
-Otvor [http://127.0.0.1:5000](http://127.0.0.1:5000). Server vypneš cez **Ctrl+C**. Pri ďalšom spustení v priečinku `python-web` stačí posledný príkaz. Pri prenose projektu na iný systém vytvor nové virtuálne prostredie.
-
-### JavaFX na Windows, Linuxe a macOS
-
-```bash
-cd java-app
-mvn clean javafx:run
-```
-
-Pri ďalšom spustení stačí `mvn javafx:run`. V IntelliJ IDEA otvor `java-app/pom.xml` ako projekt, vyber JDK 21 a v paneli Maven spusti **Plugins → javafx → javafx:run**. V termináli skontroluješ používané JDK príkazom `mvn -version`.
-
-## Prihlásenie a ukážka
-
-Prvá spustená aplikácia vytvorí chýbajúce tabuľky. Ak v banke ešte nie sú klienti, pridá nasledujúce fiktívne údaje. Existujúce heslá a zostatky sa pri štarte nemenia.
-
-| Rola | E-mail | Ukážkové heslo | Účet |
-| --- | --- | --- | --- |
-| Operátor | `operator@banka.sk` | `admin123` | Správa banky |
-| Majiteľ | `eva.mala@test.sk` | `heslo2` | `SK30000000000003` · bežný |
-| Majiteľ | `jan.novak@test.sk` | `heslo1` | `SK10000000000002` · s prečerpaním |
-
-1. Prihlás sa v Jave ako operátor. Otvor **Klienti**, vyhľadaj Evu a klikni na jej meno alebo dvakrát na riadok.
-2. V prehliadači bez prihlásenia vlož na Evin účet napríklad `2,50` €. Verejný formulár nezobrazuje zostatok.
-3. V Jave klikni na **Účty** a otvor Evin účet. Po obnovení uvidíš nový zostatok.
-4. Na webe sa prihlás ako Eva. Môžeš vyberať iba zo svojich účtov. Operátor vidí všetky účty, výber vykonať nemôže.
-
-### Pravidlá v oboch aplikáciách
-
-- Operátor môže pridať, filtrovať, vyhľadať, zoradiť a upraviť klientov. Úprava profilu nemení rolu ani heslo. Vek sa počíta z voliteľného dátumu narodenia.
-- Zmazanie klienta vyžaduje jeho e-mail a zmaže aj jeho profil a účty. Operátor nemôže zmazať sám seba.
-- Operátor otvára a upravuje účty, mení majiteľa, typ, sadzby a limit. Zostatok sa po otvorení mení iba pohybmi a úročením. Zrušenie účtu treba potvrdiť jeho číslom.
-- Bežný účet nesmie ísť do mínusu. Pri účte s prečerpaním smie majiteľ vybrať najviac do dohodnutého limitu. Záporný zostatok bráni zmene na bežný účet.
-- Operátor pripisuje úrok ručne jednému účtu alebo všetkým. Sadzba platí pre jedno pripísanie. Pri zápornom zostatku úrok v mínuse zvyšuje dlh aj nad limit výberu.
-- Čísla zadávaj bez medzier, najviac s desiatimi číslicami pred desatinnou čiarkou a dvoma po nej. Funguje aj bodka. Návrh čísla účtu používa `SK` a 14 číslic. Ide o školský formát.
-
-## Spoločná databáza
-
-Predvolený súbor je `sql-database/bank.db`. Oba programy používajú `sql-database/databaza.sql` a `sql-database/demo.sql`. Maven pri zostavení skopíruje oba SQL súbory medzi zdroje aplikácie. Ak chceš pripraviť databázu samostatne, v priečinku `python-web` spusti rovnakým Pythonom ako web súbor `naplnenie.py`.
-
-**Na experimenty použi samostatný súbor.** V oboch termináloch nastav z koreňa projektu rovnakú absolútnu cestu ešte pred spustením aplikácií.
-
-Linux a macOS
-
-```bash
-export BANKA_DB="$PWD/sql-database/skuska.db"
-```
-
-Windows PowerShell
-
-```powershell
-$env:BANKA_DB = Join-Path $PWD "sql-database\skuska.db"
-```
-
-Po zatvorení terminálov sa v novom prostredí znova použije predvolená cesta. Java podporuje aj vlastnosť JVM `-Dbanka.db=...`, ktorá má prednosť pred premennou prostredia. Na webe môžeš nastaviť `BANKA_SECRET_KEY`. Bez nej po reštarte zaniknú prihlásenia.
-
-Súbor `bank.db` je v tomto repozitári už sledovaný Gitom. Pravidlá v `.gitignore` chránia nové databázy a dočasné súbory. Pri odovzdaní skontroluj cez `git status`, či nepridávaš lokálne dáta. Používaj iba fiktívne údaje. Pred zálohou zatvor obe aplikácie a skopíruj súbor databázy.
-
-## Ako je kód rozdelený
-
-| Úloha | Java | Python |
+| Čo spustiť | Linux / macOS | Windows PowerShell |
 | --- | --- | --- |
-| Spojenie a schéma | `db/Databaza.java` | `db.py` |
-| Načítanie a zápis | `db/KlientDao.java`, `db/UcetDao.java` cez JDBC | `uzivatel.py`, parametrizované dotazy v `app.py` |
-| Modely a pravidlá | `model/`, `service/BankaService.java` | `uzivatel.py`, `app.py`, `peniaze.py` |
-| Navigácia a zobrazenie | `ui/MojaBankaApp.java`, triedy `*View`, štandardné ovládacie prvky JavaFX | trasy vo Flasku, Jinja v `templates/`, `static/style.css` |
+| **Testy Flasku** | `python-web/.venv/bin/python python-web/konzola.py` | `.\python-web\.venv\Scripts\python.exe python-web\konzola.py` |
+| **Testy Javy** | `mvn -f java-app/pom.xml -Pkonzola clean javafx:run` | `mvn -f java-app/pom.xml -Pkonzola clean javafx:run` |
+| Web | `python-web/.venv/bin/python python-web/app.py` | `.\python-web\.venv\Scripts\python.exe python-web\app.py` |
+| JavaFX | `mvn -f java-app/pom.xml javafx:run` | `mvn -f java-app/pom.xml javafx:run` |
 
-Java zdroje sú v `java-app/src/main/java/sk/mojabanka/`. Rozhranie sa skladá priamo v Jave. Príklady z prezentácií používajú FXML, tu rovnakú úlohu plnia triedy obrazoviek. SQL dotazy používajú parametre a zoradenie povoľuje iba známe stĺpce. Model klienta neobsahuje heslo. Oba programy overujú rovnaký formát PBKDF2-SHA256.
+Web otvoríme na [127.0.0.1:5000](http://127.0.0.1:5000) a vypneme cez **Ctrl+C**. Ak chceme ukázať obe aplikácie naraz, použijeme dva terminály. Na ukážku so sumami z dokumentácie [nastavíme novú databázu](#ukážka-na-obhajobe) ešte pred spustením.
 
-Pohyb a jeho jednorazový token sa zapisujú v jednej transakcii. Ak výber zlyhá, neuloží sa ani token. Sumy počíta Java cez `BigDecimal` a Python cez `Decimal`. Pri zápise sa zaokrúhlia na centy, polovica centa smerom od nuly. Pôvodná schéma používa `REAL`, preto musí byť absolútna hodnota výsledného zostatku menšia ako 10 biliónov eur. Projekt je určený na výučbu.
+## Čo sledujeme pri testoch
 
-## Keď sa spustenie nepodarí
+Oba testy si vytvoria vlastnú dočasnú databázu a po skončení ju zmažú. **Web ani okno JavaFX nemusia bežať.** Testy môžeme opakovať bez zmeny údajov v `bank.db`.
+
+- **Flask** – [konzola.py](python-web/konzola.py) cez `app.test_client()` odosiela formuláre a kontroluje odpovede aj údaje v SQLite. Pri úspechu vypíše 25 riadkov `[OK]` a skončí správou `[OK] História zmien zostala uložená`.
+- **Java** – profil `-Pkonzola` spustí [Konzola.java](java-app/src/main/java/sk/mojabanka/Konzola.java) namiesto grafického okna. Skúša metódy `BankaService` a prácu s databázou. Čakáme 25 riadkov `[OK]`, posledný je `[OK] Zmazanie klienta`, potom `BUILD SUCCESS`. Samotné `mvn test` túto triedu nespustí.
+
+**Prečo je pri chybnom hesle „OK“?** Test očakáva, že banka prihlásenie odmietne. Ak sa kontrola nepodarí, hľadáme prvý `AssertionError` alebo príčinu výnimky vo výpise.
+
+### Ako v oboch testoch vyjde 102 €
+
+| Operácia na skúšobnom účte | Zostatok |
+| --- | ---: |
+| Otvoríme účet s limitom prečerpania 50 € | 100 € |
+| Dvakrát odošleme vklad 10 € s tým istým kódom pokynu | 110 € |
+| Vyberieme 160 € | −50 € |
+| Pokúsime sa vybrať ešte 0,01 €. Banka výber zamietne | −50 € |
+| Operátor pripíše 10 % úrok z dlhu | −55 € |
+| Vložíme 155 € | 100 € |
+| Operátor pripíše 2 % úrok | **102 €** |
+
+## Príprava
+
+Potrebujeme Python 3.11+ s `venv` a `pip`, pre Javu JDK 21 a Maven 3.9+. Pri prvom stiahnutí knižníc potrebujeme internet. Maven si stiahne JavaFX vrátane modulu `javafx-fxml` a ovládač SQLite. MySQL ani XAMPP netreba.
+
+**Linux / macOS**
+
+```bash
+python3 -m venv python-web/.venv
+python-web/.venv/bin/python -m pip install -r python-web/requirements.txt
+```
+
+**Windows PowerShell**
+
+```powershell
+py -3 -m venv python-web\.venv
+.\python-web\.venv\Scripts\python.exe -m pip install -r python-web\requirements.txt
+```
+
+Na **NixOS** je [shell.nix](shell.nix) v repozitári. Pripraví aj knižnice GTK a X11 pre JavaFX. Ak Nix nenájde `<nixpkgs>`, dá sa použiť `nix-shell -I nixpkgs=https://nixos.org/channels/nixos-26.05/nixexprs.tar.xz`.
+
+## Ukážka na obhajobe
+
+Ak už existuje `sql-database/bank.db`, sumy sa môžu líšiť. V rozbalenom ZIP-e sa databáza vytvorí pri prvom spustení. Schéma je v [databaza.sql](sql-database/databaza.sql). Ak je tabuľka `klienti` prázdna, aplikácia doplní údaje z [demo.sql](sql-database/demo.sql).
+
+Na čistú ukážku nastavíme **v oboch termináloch** rovnaký, zatiaľ neexistujúci súbor. Potom spustíme web a JavaFX podľa tabuľky hore.
+
+| Systém | Príkaz z hlavného priečinka |
+| --- | --- |
+| Linux / macOS | `export BANKA_DB="$PWD/sql-database/ukazka.db"` |
+| Windows PowerShell | `$env:BANKA_DB = Join-Path $PWD "sql-database\ukazka.db"` |
+
+Pri opakovaní od začiatku zvolíme v oboch príkazoch nový názov, napríklad `ukazka2.db`. Po zatvorení terminálov sa v nových opäť použije predvolená databáza. V repozitári Git sleduje aj `bank.db`, preto pred commitom skontrolujeme `git status`.
+
+| Kto | E-mail | Heslo | Číslo účtu | Na začiatku |
+| --- | --- | --- | --- | ---: |
+| Operátor | `operator@banka.sk` | `admin123` | Spravuje klientov a účty | — |
+| Eva Malá | `eva.mala@test.sk` | `heslo2` | `SK30000000000003` | 1 250 € |
+| Ján Novák | `jan.novak@test.sk` | `heslo1` | `SK10000000000002` | 380 € |
+
+1. **Web bez prihlásenia.** Na Evin účet vložíme `2,50` €. Hosť vidí potvrdenie, zostatok zostane skrytý.
+2. **Java ako Eva.** V prehľade uvidíme iba jej účet so sumou **1 252,50 €**. Odhlásime sa.
+3. **Java ako Ján.** Vyberieme `580` €. Ostane **−200 €**. Ďalší výber `0,01` € už prekračuje limit.
+4. **Web ako operátor.** Otvoríme Jánov účet a klikneme na **Úročenie účtu → Pripísať úrok**. V Jave klikneme na **Účty → Obnoviť**. Uvidíme **−224 €**, lebo 12 % z dlhu 200 € je 24 €. Limit platí pre výbery, úrok môže dlh zvýšiť aj nad limit.
+
+## Úprava okien v Scene Builderi
+
+V Scene Builderi otvoríme cez **File → Open** súbor z priečinka [resources/sk/mojabanka/ui](java-app/src/main/resources/sk/mojabanka/ui/). Napríklad v `klienti.fxml` môžeme zmeniť šírku stĺpcov alebo rozloženie filtra. Súbor uložíme a znova spustíme aplikáciu cez `mvn -f java-app/pom.xml javafx:run`. Na samotné spustenie Scene Builder nepotrebujeme.
+
+| Časť aplikácie | Súbor s rozložením | Trieda v balíku `sk.mojabanka.ui` |
+| --- | --- | --- |
+| Hlavné okno a prepínanie stránok | `hlavne-okno.fxml` | `HlavneOknoController` |
+| Prihlásenie | `prihlasenie.fxml` | `PrihlasenieController` |
+| Zoznam a detail klienta | `klienti.fxml`, `klient.fxml` | `KlientiController`, `KlientController` |
+| Zoznam a detail účtu | `ucty.fxml`, `ucet.fxml` | `UctyController`, `UcetController` |
+| Pridanie a úprava klienta alebo účtu | `novy-klient.fxml`, `novy-ucet.fxml` | `NovyKlientController`, `NovyUcetController` |
+| Spoločná tabuľka účtov | `tabulka-uctov.fxml` | `TabulkaUctovController` |
+| Vklad a výber | `pohyb.fxml` | `PohybController` |
+
+Trieda `MojaBankaApp` načíta hlavné okno cez `FXMLLoader`. Obsah sa doplní po spustení podľa prihláseného používateľa. Pri úprave necháme názvy `fx:id` a `onAction` zhodné s poľami a metódami v príslušnej triede. Napríklad tlačidlo **Obnoviť** v zozname klientov volá cez `onAction="#obnov"` metódu `obnov()`. Tá znovu načíta klientov z databázy. Pri písaní do vyhľadávania sa len filtruje už načítaný zoznam.
+
+## Kde to ukázať v kóde
+
+Java súbory sú v [sk/mojabanka](java-app/src/main/java/sk/mojabanka/), Python v [python-web](python-web/).
+
+| Otázka | Flask | JavaFX |
+| --- | --- | --- |
+| Kde je model (M)? | `uzivatel.py` obsahuje triedu `Klient`, `peniaze.py` triedy `Ucet` a `UcetDoMinusu`. | Triedy v `model/` počítajú zostatok a kontrolujú výber. |
+| Čo vidí používateľ (V)? | Šablóna `templates/ucet.html` a štýly v `static/style.css`. | `ucet.fxml` obsahuje detail účtu a cez `fx:include` vkladá formulár `pohyb.fxml`. |
+| Kto spracuje výber (C)? | `pohyb()` v `app.py` prijme `POST /pohyb` a zavolá `model.vyber()`. | `onAction="#vyber"` spustí `PohybController.vyber()`. Ten zavolá `BankaService.vyber()`. |
+| Kde sa uloží zostatok a história? | `Ucet.uloz_pohyb()` v `peniaze.py` | `UcetDao.zapisPohyb()` v `db/UcetDao.java` |
+
+- **Kto môže vybrať peniaze?** Iba majiteľ vlastného účtu. Kontroluje sa rola aj ID majiteľa. Operátor môže spravovať účty a pripisovať úroky.
+- **Kde je dedičnosť a polymorfizmus?** `UcetDoMinusu` dedí od `Ucet` a prepisuje `sadzba()`. Pri zápornom zostatku vráti úrok z dlhu. Výpočet úroku volá rovnakú metódu pre oba typy účtov.
+- **Prečo sa vklad nezapočíta dvakrát?** Tabuľka `vykonane_pokyny` má token ako primárny kľúč. Druhé odoslanie rovnakého tokenu sa preskočí. Dva samostatné vklady rovnakej sumy majú rozdielne tokeny.
+- **Načo je transakcia?** Token, história aj nový zostatok sa uložia spolu. Pri chybe sa všetky tri zmeny vrátia späť. Java používa `commit()` a `rollback()`, Flask pri pohybe používa `with g.db:`.
+- **Čo sa zmaže spolu s klientom?** Cez `ON DELETE CASCADE` jeho profil aj účty. História zostáva. Zmeny klientov a účtov zapisujú SQL triggery, pohyby zapisuje aplikácia.
+- **Ako obe aplikácie overia rovnaké heslo?** `uzivatel.py` a `db/Hesla.java` používajú rovnaký formát hashov PBKDF2-SHA256.
+
+## Keď niečo nejde
 
 | Problém | Čo skontrolovať |
 | --- | --- |
-| `No module named flask` | Spúšťaj Python z `.venv` a v tom istom prostredí nainštaluj `requirements.txt`. |
-| Port 5000 je obsadený | V priečinku `python-web` nahraď `app.py` v štartovacom príkaze za `-m flask --app app run --port 5001` a otvor [port 5001](http://127.0.0.1:5001). |
-| `JavaFX runtime components are missing` | Spusti `mvn clean javafx:run` z priečinka s `pom.xml`. |
-| `Unable to open DISPLAY` | Spusti desktop z grafickej relácie. Na NixOS použi priložený `shell.nix` a skontroluj XWayland. |
-| V oboch aplikáciách sú iné údaje | Skontroluj `BANKA_DB`, obnov prehľad a over, či nepoužívaš dve kópie projektu. |
-| SQLite hlási zamknutú databázu | Dokonči alebo zruš otvorenú transakciu v externom editore SQLite a zopakuj operáciu. |
+| `No module named flask` | Zopakujeme inštaláciu cez Python z `.venv` a tým istým Pythonom spustíme web alebo test. |
+| Port 5000 je obsadený | V príkaze na web nahradíme `python-web/app.py` za `-m flask --app python-web/app.py run --port 5001` a otvoríme [port 5001](http://127.0.0.1:5001). |
+| `mvn` sa nenašiel alebo Java hlási nesprávnu verziu | Cez `mvn -version` skontrolujeme JDK. Na NixOS otvoríme `nix-shell`, na Windows skontrolujeme `JAVA_HOME` a Maven v `PATH`. |
+| `Unable to open DISPLAY` | Okno JavaFX potrebuje grafickú reláciu, na Linuxe GTK 3 a X11 alebo XWayland. Na konzolové testy použijeme `-Pkonzola`. |
+| Každá aplikácia ukazuje inú sumu | Obnovíme prehľad a skontrolujeme, či obe používajú rovnakú cestu `BANKA_DB`. |
